@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import BootScene from './scenes/BootScene.js';
 import GameScene from './scenes/GameScene.js';
+import EraserGalleryScene from './scenes/EraserGalleryScene.js';
 import './style.css';
 
 const config = {
@@ -13,7 +14,7 @@ const config = {
     width: 1280,
     height: 720
   },
-  scene: [BootScene, GameScene],
+  scene: [BootScene, GameScene, EraserGalleryScene],
   render: {
     antialias: true,
     pixelArt: false,
