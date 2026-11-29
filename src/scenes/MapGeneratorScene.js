@@ -113,10 +113,10 @@ export default class MapGeneratorScene extends Phaser.Scene {
     const roadTexture = this.textures.createCanvas(roadKey, MAP_WIDTH, MAP_HEIGHT);
     const ctx = roadTexture.getContext();
     const route = this.map.route;
-    const traceRoute = () => {
-      ctx.beginPath();
-      ctx.moveTo(route[0].x, route[0].y);
-      for (let i = 1; i < route.length; i++) ctx.lineTo(route[i].x, route[i].y);
+    const traceRoute = (target = ctx) => {
+      target.beginPath();
+      target.moveTo(route[0].x, route[0].y);
+      for (let i = 1; i < route.length; i++) target.lineTo(route[i].x, route[i].y);
     };
     ctx.clearRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
     ctx.lineCap = 'round';
@@ -128,9 +128,10 @@ export default class MapGeneratorScene extends Phaser.Scene {
     traceRoute(); ctx.strokeStyle = '#88704d'; ctx.lineWidth = 91; ctx.stroke();
     traceRoute(); ctx.strokeStyle = '#b9a47b'; ctx.lineWidth = 82; ctx.stroke();
 
-    // Cobblestones are clipped to the curved road body, so every bend remains seamless.
-    ctx.save();
-    traceRoute(); ctx.lineWidth = 77; ctx.stroke(); ctx.clip();
+    // Build cobbles on an offscreen layer, then mask them to the curved route.
+    const stoneCanvas = document.createElement('canvas');
+    stoneCanvas.width = MAP_WIDTH; stoneCanvas.height = MAP_HEIGHT;
+    const stoneCtx = stoneCanvas.getContext('2d');
     let stoneState = (Number(this.seed) >>> 0) || 1;
     const stoneRandom = () => {
       stoneState = (Math.imul(stoneState, 1664525) + 1013904223) >>> 0;
@@ -144,28 +145,36 @@ export default class MapGeneratorScene extends Phaser.Scene {
         const w = 17 + stoneRandom() * 5;
         const h = 10 + stoneRandom() * 4;
         const color = stoneColors[Math.floor(stoneRandom() * stoneColors.length)];
-        ctx.beginPath();
-        ctx.moveTo(cx - w * 0.48, cy - h * 0.25);
-        ctx.lineTo(cx - w * 0.28, cy - h * 0.5);
-        ctx.lineTo(cx + w * 0.34, cy - h * 0.43);
-        ctx.lineTo(cx + w * 0.5, cy - h * 0.08);
-        ctx.lineTo(cx + w * 0.36, cy + h * 0.43);
-        ctx.lineTo(cx - w * 0.34, cy + h * 0.48);
-        ctx.closePath();
-        ctx.fillStyle = color;
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(69,57,40,0.58)';
-        ctx.lineWidth = 1.25;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(cx - w * 0.2, cy - h * 0.23);
-        ctx.lineTo(cx + w * 0.22, cy - h * 0.28);
-        ctx.strokeStyle = 'rgba(238,220,180,0.22)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        stoneCtx.beginPath();
+        stoneCtx.moveTo(cx - w * 0.48, cy - h * 0.25);
+        stoneCtx.lineTo(cx - w * 0.28, cy - h * 0.5);
+        stoneCtx.lineTo(cx + w * 0.34, cy - h * 0.43);
+        stoneCtx.lineTo(cx + w * 0.5, cy - h * 0.08);
+        stoneCtx.lineTo(cx + w * 0.36, cy + h * 0.43);
+        stoneCtx.lineTo(cx - w * 0.34, cy + h * 0.48);
+        stoneCtx.closePath();
+        stoneCtx.fillStyle = color;
+        stoneCtx.fill();
+        stoneCtx.strokeStyle = 'rgba(69,57,40,0.58)';
+        stoneCtx.lineWidth = 1.25;
+        stoneCtx.stroke();
+        stoneCtx.beginPath();
+        stoneCtx.moveTo(cx - w * 0.2, cy - h * 0.23);
+        stoneCtx.lineTo(cx + w * 0.22, cy - h * 0.28);
+        stoneCtx.strokeStyle = 'rgba(238,220,180,0.22)';
+        stoneCtx.lineWidth = 1;
+        stoneCtx.stroke();
       }
     }
-    ctx.restore();
+    const roadMask = document.createElement('canvas');
+    roadMask.width = MAP_WIDTH; roadMask.height = MAP_HEIGHT;
+    const maskCtx = roadMask.getContext('2d');
+    traceRoute(maskCtx);
+    maskCtx.lineCap = 'round'; maskCtx.lineJoin = 'round';
+    maskCtx.strokeStyle = '#fff'; maskCtx.lineWidth = 77; maskCtx.stroke();
+    stoneCtx.globalCompositeOperation = 'destination-in';
+    stoneCtx.drawImage(roadMask, 0, 0);
+    ctx.drawImage(stoneCanvas, 0, 0);
 
     // Fine inner shoulder highlights make the road edge readable against grass.
     traceRoute(); ctx.strokeStyle = 'rgba(226,207,163,0.62)'; ctx.lineWidth = 3; ctx.stroke();
