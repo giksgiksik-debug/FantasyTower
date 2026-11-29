@@ -12,25 +12,29 @@ export default class BootScene extends Phaser.Scene {
       '/assets/phaser-assets/atlas.png',
       '/assets/phaser-assets/atlas.json'
     );
-
-    // Load the imported Eraser package without changing the original atlas.
     this.load.json('eraser-runtime-manifest', '/assets/eraser/runtime-manifest.json');
-    this.load.once('filecomplete-json-eraser-runtime-manifest', () => {
-      const manifest = this.cache.json.get('eraser-runtime-manifest');
-      for (const asset of manifest?.images ?? []) {
-        if (!asset?.key || !asset?.path) continue;
-        const url = '/assets/eraser/' + asset.path.split('/').map(encodeURIComponent).join('/');
-        this.load.image(asset.key, url);
-      }
-    });
   }
 
   create() {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('eraser') === '1' && this.cache.json.exists('eraser-runtime-manifest')) {
-      this.scene.start('EraserGalleryScene');
+    const manifest = this.cache.json.get('eraser-runtime-manifest');
+
+    if (params.get('eraser') === '1' && manifest?.images?.length) {
+      for (const asset of manifest.images) {
+        if (!asset?.key || !asset?.path) continue;
+        const url = '/assets/eraser/' + asset.path.split('/').map(encodeURIComponent).join('/');
+        this.load.image(asset.key, url);
+      }
+      this.load.once('complete', () => {
+        this.scene.start('EraserGalleryScene');
+      });
+      this.load.once('loaderror', (file) => {
+        console.error('[EraserGallery] Failed to load:', file?.src ?? file?.key);
+      });
+      this.load.start();
       return;
     }
+
     this.scene.start('GameScene');
   }
 }
