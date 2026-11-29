@@ -31,8 +31,9 @@ export default class MapGeneratorScene extends Phaser.Scene {
       if (!asset?.path || !asset?.key) continue;
       const path = asset.path.toLowerCase();
       if (path.includes('/ground/')) this.assetGroups.ground.push(asset);
-      if (path.includes('/roads/')) this.assetGroups.road.push(asset);
-      if (path.includes('/vegetation/')) this.assetGroups.vegetation.push(asset);
+      // Only use pre-cut individual sprites, never packed source sheets/atlases.
+      if (path.startsWith('processed/roads/tiles/')) this.assetGroups.road.push(asset);
+      if (path.startsWith('processed/vegetation/sprites/')) this.assetGroups.vegetation.push(asset);
     }
     // Prefer standalone road tiles over packed sheets for route texturing.
     this.assetGroups.road.sort((a, b) => {
@@ -123,31 +124,23 @@ export default class MapGeneratorScene extends Phaser.Scene {
     this.root.add(road);
 
     // Apply an imported standalone road tile along the generated spline.
-    const roadAsset = this.assetGroups.road.find(asset => this.textures.exists(asset.key));
-    if (roadAsset) {
-      const stride = 6;
-      for (let i = 0; i < this.map.route.length - stride; i += stride) {
-        const a = this.map.route[i];
-        const b = this.map.route[i + stride];
-        const dx = b.x - a.x, dy = b.y - a.y;
-        const length = Math.hypot(dx, dy);
-        const segment = this.add.image((a.x + b.x) / 2, (a.y + b.y) / 2, roadAsset.key)
-          .setDisplaySize(length + 10, 66)
-          .setRotation(Math.atan2(dy, dx))
-          .setAlpha(0.34)
-          .setDepth(1);
-        this.root.add(segment);
-      }
-    }
+    const roadAsset = null; // Road tiles need semantic edge/straight/curve mapping before placement.
+    // Do not stretch a road atlas across the route: it creates visible repeating panels.
+    // Keep the clean spline road until individual road tiles are mapped to straight/curve/edge roles.
 
     // Use imported standalone vegetation images where available; keep safe procedural fallbacks.
-    const vegetation = this.assetGroups.vegetation.filter(asset => this.textures.exists(asset.key));
+    const vegetation = this.assetGroups.vegetation.filter(asset => {
+      if (!this.textures.exists(asset.key)) return false;
+      const source = this.textures.get(asset.key).getSourceImage();
+      return source.width <= 320 && source.height <= 320 &&
+        source.width >= 24 && source.height >= 24;
+    });
     for (const item of this.map.decorations) {
       const asset = vegetation.length ? vegetation[Math.floor(this.randomAt(item.x, item.y) * vegetation.length)] : null;
       if (asset) {
         const source = this.textures.get(asset.key).getSourceImage();
         // Do not place sprite sheets as single objects.
-        if (source.width <= 512 && source.height <= 512 && source.width / source.height < 2.4) {
+        if (source.width <= 320 && source.height <= 320 && source.width / source.height < 2.4) {
           const sprite = this.add.image(item.x, item.y, asset.key)
             .setScale((item.scale * 0.48) / Math.max(source.width, source.height) * 128)
             .setDepth(item.y);
