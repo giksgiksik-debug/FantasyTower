@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import BootScene from './scenes/BootScene.js';
 import GameScene from './scenes/GameScene.js';
-import EraserGalleryScene from './scenes/EraserGalleryScene.js';\nimport MapGeneratorScene from './scenes/MapGeneratorScene.js';
+import EraserGalleryScene from './scenes/EraserGalleryScene.js';
+import MapGeneratorScene from './scenes/MapGeneratorScene.js';
 import './style.css';
 
 async function startEraserGallery() {
