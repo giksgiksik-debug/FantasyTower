@@ -37,7 +37,7 @@ export default class MapGeneratorScene extends Phaser.Scene {
     }
     // Main path uses the second, stone-road tile set. Set 1 is water/river scenery.
     this.assetGroups.road = this.assetGroups.road
-      .filter(asset => /processed\\/roads\\/tiles\\/roads_2\\/road2_0[1-7]\\.png$/i.test(asset.path))
+      .filter(asset => asset.path.includes('/roads_2/') && /road2_0[1-7]\.png$/i.test(asset.path))
       .sort((a, b) => a.path.localeCompare(b.path));
   }
 
@@ -106,7 +106,7 @@ export default class MapGeneratorScene extends Phaser.Scene {
     }
 
     // Use the original Eraser stone-road PNG tiles (roads_2), not Canvas-drawn road art.
-    const straightTile = this.assetGroups.road.find(asset => /road2_01\\.png$/i.test(asset.path));
+    const straightTile = this.assetGroups.road.find(asset => /road2_01\.png$/i.test(asset.path));
     if (straightTile && this.textures.exists(straightTile.key)) {
       const texture = this.textures.get(straightTile.key);
       const source = texture.getSourceImage();
