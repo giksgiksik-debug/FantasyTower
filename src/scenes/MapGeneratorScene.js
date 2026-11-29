@@ -1,13 +1,226 @@
 import Phaser from 'phaser';
-import {generateMap,MAP_WIDTH,MAP_HEIGHT} from '../systems/MapGenerator.js';
-export default class MapGeneratorScene extends Phaser.Scene{
-constructor(){super('MapGeneratorScene');this.seed=1;}
-create(){const q=new URLSearchParams(location.search);this.seed=Number(q.get('seed'))||Math.floor(Math.random()*2000000000);this.root=this.add.container(0,0);this.drawLevel();this.scale.on(Phaser.Scale.Events.RESIZE,this.resize,this);this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>this.scale.off(Phaser.Scale.Events.RESIZE,this.resize,this));}
-drawLevel(){this.root.removeAll(true);this.map=generateMap(this.seed);const g=this.add.graphics();g.fillGradientStyle(0x315b32,0x426d38,0x24492d,0x365e31,1);g.fillRect(0,0,MAP_WIDTH,MAP_HEIGHT);const rnd=n=>{const v=Math.sin(n*127.1+this.seed*.001)*43758.5453;return v-Math.floor(v);};for(let i=0;i<650;i++){g.fillStyle(i%3===0?0x70934a:i%3===1?0x24472c:0x557c3a,.12+rnd(i+4)*.18);g.fillCircle(rnd(i+1)*MAP_WIDTH,rnd(i+900)*MAP_HEIGHT,2+rnd(i+1600)*8);}const path=new Phaser.Curves.Spline(this.map.route.flatMap(p=>[p.x,p.y]));g.lineStyle(104,0x24372a,.5);path.draw(g,320);g.lineStyle(94,0x57452f,1);path.draw(g,320);g.lineStyle(82,0x9b835c,1);path.draw(g,320);g.lineStyle(68,0xb4a078,1);path.draw(g,320);for(let i=4;i<this.map.route.length-4;i+=5){const p=this.map.route[i],a=this.map.route[i-1],b=this.map.route[i+1],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l;g.lineStyle(1.5,0x76674f,.55);g.lineBetween(p.x+nx*28,p.y+ny*28,p.x-nx*28,p.y-ny*28);}this.root.add(g);
-for(const d of this.map.decorations){const x=this.add.graphics();if(d.type==='tree'){x.fillStyle(0x172f20,.4);x.fillEllipse(3,10,35*d.scale,15*d.scale);x.fillStyle(0x60452d);x.fillRoundedRect(-4*d.scale,-3*d.scale,8*d.scale,24*d.scale,3);x.fillStyle(0x1d482b);x.fillCircle(0,-9*d.scale,17*d.scale);x.fillStyle(0x39733a);x.fillCircle(-6*d.scale,-13*d.scale,12*d.scale);x.fillStyle(0x568b43);x.fillCircle(5*d.scale,-17*d.scale,8*d.scale);}else if(d.type==='bush'){x.fillStyle(0x286238);x.fillCircle(-5*d.scale,0,8*d.scale);x.fillCircle(5*d.scale,-2,9*d.scale);x.fillCircle(0,-7*d.scale,8*d.scale);x.fillStyle(0x69a94a);x.fillCircle(-3*d.scale,-4,4*d.scale);x.fillCircle(7*d.scale,-5,3*d.scale);}else{x.fillStyle(0x26352d,.3);x.fillEllipse(2,5,22*d.scale,10*d.scale);x.fillStyle(0x777d70);x.fillPoints([{x:-10*d.scale,y:2},{x:-6*d.scale,y:-8*d.scale},{x:4*d.scale,y:-11*d.scale},{x:12*d.scale,y:-1*d.scale},{x:8*d.scale,y:6*d.scale}],true);x.fillStyle(0xa4a899,.7);x.fillCircle(-3*d.scale,-6*d.scale,3*d.scale);}x.setPosition(d.x,d.y).setDepth(d.y);this.root.add(x);}
-this.map.pads.forEach((p,i)=>{const x=this.add.graphics();x.fillStyle(0x202a28,.45);x.fillEllipse(3,7,92,48);x.fillStyle(0x806b4b);x.fillEllipse(0,0,88,44);x.lineStyle(4,0xc9b78d,1);x.strokeEllipse(0,0,88,44);x.lineStyle(2,0x594a35,1);x.strokeEllipse(0,0,76,34);x.setPosition(p.x,p.y).setDepth(p.y+2);this.root.add(x);const t=this.add.text(p.x,p.y-8,String(i+1),{fontSize:'15px',fontStyle:'bold',color:'#fff2c7',stroke:'#493c29',strokeThickness:3}).setOrigin(.5).setDepth(p.y+3);this.root.add(t);});
-const start=this.add.text(18,this.map.route[0].y-44,'ВХОД',{fontSize:'18px',fontStyle:'bold',color:'#ffe7a6',backgroundColor:'#26382a',padding:{x:8,y:5}});const end=this.add.text(MAP_WIDTH-18,this.map.route.at(-1).y-48,'ЗАМОК',{fontSize:'18px',fontStyle:'bold',color:'#ffe7a6',backgroundColor:'#26382a',padding:{x:8,y:5}}).setOrigin(1,0);this.root.add([start,end]);this.drawControls();this.fit();}
-drawControls(){this.hud?.destroy();this.hud=this.add.container(12,10).setDepth(4000);const bg=this.add.rectangle(0,0,470,42,0x101827,.94).setOrigin(0).setStrokeStyle(1,0xc6a56a);const label=this.add.text(12,8,'MAP GENERATOR · SEED '+this.seed+' · '+this.map.pads.length+'/7 ПЛОЩАДОК',{fontSize:'15px',fontStyle:'bold',color:'#fff0c5'});const ok=this.add.text(12,50,this.map.validation.valid?'✓ МАРШРУТ ПРОВЕРЕН':'⚠ '+this.map.validation.errors.join(' · '),{fontSize:'14px',fontStyle:'bold',color:this.map.validation.valid?'#8cff9b':'#ff8989',backgroundColor:'#101827',padding:{x:7,y:5}});const next=this.add.text(12,82,'НОВАЯ КАРТА ↻',{fontSize:'16px',fontStyle:'bold',color:'#fff',backgroundColor:'#7a5527',padding:{x:12,y:8}}).setInteractive();next.on('pointerdown',()=>{this.seed=(this.seed+1)>>>0;this.drawLevel();});const url=this.add.text(190,82,'КОПИРОВАТЬ SEED',{fontSize:'16px',fontStyle:'bold',color:'#fff',backgroundColor:'#344a63',padding:{x:12,y:8}}).setInteractive();url.on('pointerdown',()=>{const u=new URL(location.href);u.searchParams.set('seed',String(this.seed));navigator.clipboard?.writeText(u.toString());});this.hud.add([bg,label,ok,next,url]);}
-fit(){if(!this.root)return;const {width,height}=this.scale,s=Math.min(width/MAP_WIDTH,height/MAP_HEIGHT);this.root.setScale(s).setPosition((width-MAP_WIDTH*s)/2,(height-MAP_HEIGHT*s)/2);}
-resize(){this.fit();}
+import { generateMap, MAP_WIDTH, MAP_HEIGHT } from '../systems/MapGenerator.js';
+
+const MANIFEST_URL = '/assets/eraser/runtime-manifest.json';
+const MAX_DECORATION_TEXTURES = 18;
+
+export default class MapGeneratorScene extends Phaser.Scene {
+  constructor() {
+    super('MapGeneratorScene');
+    this.seed = 1;
+    this.assetManifest = null;
+    this.assetGroups = { ground: [], road: [], vegetation: [] };
+    this.assetStatus = 'Загрузка ресурсов…';
+  }
+
+  preload() {
+    this.load.json('eraser-map-manifest', MANIFEST_URL);
+  }
+
+  create() {
+    const query = new URLSearchParams(location.search);
+    this.seed = Number(query.get('seed')) || Math.floor(Math.random() * 2000000000);
+    this.assetManifest = this.cache.json.get('eraser-map-manifest');
+    this.prepareAssetGroups();
+    this.loadMapTextures();
+  }
+
+  prepareAssetGroups() {
+    const images = Array.isArray(this.assetManifest?.images) ? this.assetManifest.images : [];
+    for (const asset of images) {
+      if (!asset?.path || !asset?.key) continue;
+      const path = asset.path.toLowerCase();
+      if (path.includes('/ground/')) this.assetGroups.ground.push(asset);
+      if (path.includes('/roads/')) this.assetGroups.road.push(asset);
+      if (path.includes('/vegetation/')) this.assetGroups.vegetation.push(asset);
+    }
+    // Prefer standalone road tiles over packed sheets for route texturing.
+    this.assetGroups.road.sort((a, b) => {
+      const score = item => /road.*\\.(png)$/i.test(item.path) && !/file_/i.test(item.path) ? 0 : 1;
+      return score(a) - score(b);
+    });
+  }
+
+  loadMapTextures() {
+    const selected = [];
+    const add = asset => {
+      if (asset && !selected.some(item => item.key === asset.key)) selected.push(asset);
+    };
+    add(this.assetGroups.ground.find(asset => !/atlas|sheet|file_/i.test(asset.path)) || this.assetGroups.ground[0]);
+    add(this.assetGroups.road.find(asset => !/atlas|sheet|file_/i.test(asset.path)) || this.assetGroups.road[0]);
+    this.assetGroups.vegetation
+      .filter(asset => !/atlas|sheet|file_/i.test(asset.path))
+      .slice(0, MAX_DECORATION_TEXTURES)
+      .forEach(add);
+
+    for (const asset of selected) {
+      const url = '/assets/eraser/' + asset.path.split('/').map(encodeURIComponent).join('/');
+      this.load.image(asset.key, url);
+    }
+    this.load.once('complete', () => {
+      this.assetStatus = selected.length
+        ? `Подключено ресурсов: ${selected.length}`
+        : 'Ресурсы не найдены — используется процедурная графика';
+      this.buildScene();
+    });
+    this.load.once('loaderror', file => {
+      console.warn('[MapGenerator] Resource failed:', file?.src || file?.key);
+    });
+    this.load.start();
+  }
+
+  buildScene() {
+    this.root = this.add.container(0, 0);
+    this.drawLevel();
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.resize, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.resize, this);
+    });
+  }
+
+  drawLevel() {
+    this.root.removeAll(true);
+    this.map = generateMap(this.seed);
+    const g = this.add.graphics();
+
+    const groundAsset = this.assetGroups.ground.find(asset => this.textures.exists(asset.key));
+    if (groundAsset) {
+      const tile = this.add.tileSprite(0, 0, MAP_WIDTH, MAP_HEIGHT, groundAsset.key)
+        .setOrigin(0).setDepth(-100);
+      const source = this.textures.get(groundAsset.key).getSourceImage();
+      const scale = Math.max(1, 256 / Math.max(source.width, source.height));
+      tile.setTileScale(scale);
+      this.root.add(tile);
+    } else {
+      g.fillGradientStyle(0x315b32, 0x426d38, 0x24492d, 0x365e31, 1);
+      g.fillRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+      const random = n => {
+        const value = Math.sin(n * 127.1 + this.seed * 0.001) * 43758.5453;
+        return value - Math.floor(value);
+      };
+      for (let i = 0; i < 650; i++) {
+        g.fillStyle(i % 3 === 0 ? 0x70934a : i % 3 === 1 ? 0x24472c : 0x557c3a, 0.12 + random(i + 4) * 0.18);
+        g.fillCircle(random(i + 1) * MAP_WIDTH, random(i + 900) * MAP_HEIGHT, 2 + random(i + 1600) * 8);
+      }
+      this.root.add(g);
+    }
+
+    // Draw a clean, continuous road from the generated spline.
+    const path = new Phaser.Curves.Spline(this.map.route.flatMap(point => [point.x, point.y]));
+    const road = this.add.graphics();
+    road.lineStyle(104, 0x24372a, 0.52); path.draw(road, 320);
+    road.lineStyle(94, 0x57452f, 1); path.draw(road, 320);
+    road.lineStyle(82, 0x9b835c, 1); path.draw(road, 320);
+    road.lineStyle(68, 0xb4a078, 1); path.draw(road, 320);
+    for (let i = 4; i < this.map.route.length - 4; i += 5) {
+      const p = this.map.route[i], a = this.map.route[i - 1], b = this.map.route[i + 1];
+      const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1;
+      const nx = -dy / length, ny = dx / length;
+      road.lineStyle(1.5, 0x76674f, 0.55);
+      road.lineBetween(p.x + nx * 28, p.y + ny * 28, p.x - nx * 28, p.y - ny * 28);
+    }
+    road.setDepth(0);
+    this.root.add(road);
+
+    // Use imported standalone vegetation images where available; keep safe procedural fallbacks.
+    const vegetation = this.assetGroups.vegetation.filter(asset => this.textures.exists(asset.key));
+    for (const item of this.map.decorations) {
+      const asset = vegetation.length ? vegetation[Math.floor(this.randomAt(item.x, item.y) * vegetation.length)] : null;
+      if (asset) {
+        const source = this.textures.get(asset.key).getSourceImage();
+        // Do not place sprite sheets as single objects.
+        if (source.width <= 512 && source.height <= 512 && source.width / source.height < 2.4) {
+          const sprite = this.add.image(item.x, item.y, asset.key)
+            .setScale((item.scale * 0.48) / Math.max(source.width, source.height) * 128)
+            .setDepth(item.y);
+          this.root.add(sprite);
+          continue;
+        }
+      }
+      const deco = this.add.graphics();
+      if (item.type === 'tree') {
+        deco.fillStyle(0x172f20, 0.4); deco.fillEllipse(3, 10, 35 * item.scale, 15 * item.scale);
+        deco.fillStyle(0x60452d); deco.fillRoundedRect(-4 * item.scale, -3 * item.scale, 8 * item.scale, 24 * item.scale, 3);
+        deco.fillStyle(0x1d482b); deco.fillCircle(0, -9 * item.scale, 17 * item.scale);
+        deco.fillStyle(0x39733a); deco.fillCircle(-6 * item.scale, -13 * item.scale, 12 * item.scale);
+        deco.fillStyle(0x568b43); deco.fillCircle(5 * item.scale, -17 * item.scale, 8 * item.scale);
+      } else if (item.type === 'bush') {
+        deco.fillStyle(0x286238); deco.fillCircle(-5 * item.scale, 0, 8 * item.scale);
+        deco.fillCircle(5 * item.scale, -2, 9 * item.scale); deco.fillCircle(0, -7 * item.scale, 8 * item.scale);
+        deco.fillStyle(0x69a94a); deco.fillCircle(-3 * item.scale, -4, 4 * item.scale); deco.fillCircle(7 * item.scale, -5, 3 * item.scale);
+      } else {
+        deco.fillStyle(0x26352d, 0.3); deco.fillEllipse(2, 5, 22 * item.scale, 10 * item.scale);
+        deco.fillStyle(0x777d70);
+        deco.fillPoints([{x:-10*item.scale,y:2},{x:-6*item.scale,y:-8},{x:4*item.scale,y:-11},{x:12*item.scale,y:-1},{x:8*item.scale,y:6}], true);
+        deco.fillStyle(0xa4a899, 0.7); deco.fillCircle(-3 * item.scale, -6 * item.scale, 3 * item.scale);
+      }
+      deco.setPosition(item.x, item.y).setDepth(item.y);
+      this.root.add(deco);
+    }
+
+    this.map.pads.forEach((point, index) => {
+      const pad = this.add.graphics();
+      pad.fillStyle(0x202a28, 0.45); pad.fillEllipse(3, 7, 92, 48);
+      pad.fillStyle(0x806b4b); pad.fillEllipse(0, 0, 88, 44);
+      pad.lineStyle(4, 0xc9b78d, 1); pad.strokeEllipse(0, 0, 88, 44);
+      pad.lineStyle(2, 0x594a35, 1); pad.strokeEllipse(0, 0, 76, 34);
+      pad.setPosition(point.x, point.y).setDepth(point.y + 2);
+      this.root.add(pad);
+      const label = this.add.text(point.x, point.y - 8, String(index + 1), {
+        fontSize: '15px', fontStyle: 'bold', color: '#fff2c7', stroke: '#493c29', strokeThickness: 3
+      }).setOrigin(0.5).setDepth(point.y + 3);
+      this.root.add(label);
+    });
+
+    const entrance = this.add.text(18, this.map.route[0].y - 44, 'ВХОД', {
+      fontSize: '18px', fontStyle: 'bold', color: '#ffe7a6', backgroundColor: '#26382a', padding: {x:8,y:5}
+    });
+    const castle = this.add.text(MAP_WIDTH - 18, this.map.route.at(-1).y - 48, 'ЗАМОК', {
+      fontSize: '18px', fontStyle: 'bold', color: '#ffe7a6', backgroundColor: '#26382a', padding: {x:8,y:5}
+    }).setOrigin(1, 0);
+    this.root.add([entrance, castle]);
+    this.drawControls();
+    this.fit();
+  }
+
+  randomAt(x, y) {
+    const value = Math.sin(x * 12.9898 + y * 78.233 + this.seed) * 43758.5453;
+    return value - Math.floor(value);
+  }
+
+  drawControls() {
+    this.hud?.destroy();
+    this.hud = this.add.container(12, 10).setDepth(4000);
+    const bg = this.add.rectangle(0, 0, 520, 42, 0x101827, 0.94).setOrigin(0).setStrokeStyle(1, 0xc6a56a);
+    const label = this.add.text(12, 8, 'MAP GENERATOR · SEED ' + this.seed + ' · ' + this.map.pads.length + '/7 ПЛОЩАДОК', {
+      fontSize: '15px', fontStyle: 'bold', color: '#fff0c5'
+    });
+    const validation = this.add.text(12, 50,
+      this.map.validation.valid ? '✓ МАРШРУТ ПРОВЕРЕН' : '⚠ ' + this.map.validation.errors.join(' · '),
+      {fontSize:'14px',fontStyle:'bold',color:this.map.validation.valid?'#8cff9b':'#ff8989',backgroundColor:'#101827',padding:{x:7,y:5}});
+    const resourceStatus = this.add.text(12, 76, this.assetStatus, {
+      fontSize: '12px', color: '#c9d8eb', backgroundColor: '#101827', padding: {x:7,y:4}
+    });
+    const next = this.add.text(12, 106, 'НОВАЯ КАРТА ↻', {
+      fontSize:'16px',fontStyle:'bold',color:'#fff',backgroundColor:'#7a5527',padding:{x:12,y:8}
+    }).setInteractive();
+    next.on('pointerdown', () => { this.seed = (this.seed + 1) >>> 0; this.drawLevel(); });
+    const copy = this.add.text(190, 106, 'КОПИРОВАТЬ SEED', {
+      fontSize:'16px',fontStyle:'bold',color:'#fff',backgroundColor:'#344a63',padding:{x:12,y:8}
+    }).setInteractive();
+    copy.on('pointerdown', () => {
+      const url = new URL(location.href); url.searchParams.set('seed', String(this.seed));
+      navigator.clipboard?.writeText(url.toString());
+    });
+    this.hud.add([bg, label, validation, resourceStatus, next, copy]);
+  }
+
+  fit() {
+    if (!this.root) return;
+    const {width,height} = this.scale;
+    const scale = Math.min(width / MAP_WIDTH, height / MAP_HEIGHT);
+    this.root.setScale(scale).setPosition((width - MAP_WIDTH * scale) / 2, (height - MAP_HEIGHT * scale) / 2);
+  }
+
+  resize() { this.fit(); }
 }
