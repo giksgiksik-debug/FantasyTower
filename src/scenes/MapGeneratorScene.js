@@ -35,11 +35,10 @@ export default class MapGeneratorScene extends Phaser.Scene {
       if (path.startsWith('processed/roads/tiles/')) this.assetGroups.road.push(asset);
       if (path.startsWith('processed/vegetation/sprites/')) this.assetGroups.vegetation.push(asset);
     }
-    // Prefer standalone road tiles over packed sheets for route texturing.
-    this.assetGroups.road.sort((a, b) => {
-      const score = item => /road.*\\.(png)$/i.test(item.path) && !/file_/i.test(item.path) ? 0 : 1;
-      return score(a) - score(b);
-    });
+    // Main path uses the second, stone-road tile set. Set 1 is water/river scenery.
+    this.assetGroups.road = this.assetGroups.road
+      .filter(asset => /processed\\/roads\\/tiles\\/roads_2\\/road2_0[1-7]\\.png$/i.test(asset.path))
+      .sort((a, b) => a.path.localeCompare(b.path));
   }
 
   loadMapTextures() {
@@ -48,7 +47,7 @@ export default class MapGeneratorScene extends Phaser.Scene {
       if (asset && !selected.some(item => item.key === asset.key)) selected.push(asset);
     };
     add(this.assetGroups.ground.find(asset => !/atlas|sheet|file_/i.test(asset.path)) || this.assetGroups.ground[0]);
-    add(this.assetGroups.road.find(asset => !/atlas|sheet|file_/i.test(asset.path)) || this.assetGroups.road[0]);
+    this.assetGroups.road.forEach(add);
     this.assetGroups.vegetation
       .filter(asset => !/atlas|sheet|file_/i.test(asset.path))
       .slice(0, MAX_DECORATION_TEXTURES)
@@ -106,81 +105,41 @@ export default class MapGeneratorScene extends Phaser.Scene {
       this.root.add(g);
     }
 
-    // Build one continuous, textured cobblestone road from the generated spline.
-    // The road is rasterized to a canvas so curves have no atlas seams or stretched panels.
-    const roadKey = 'generated-road-' + this.seed;
-    if (this.textures.exists(roadKey)) this.textures.remove(roadKey);
-    const roadTexture = this.textures.createCanvas(roadKey, MAP_WIDTH, MAP_HEIGHT);
-    const ctx = roadTexture.getContext();
-    const route = this.map.route;
-    const traceRoute = (target = ctx) => {
-      target.beginPath();
-      target.moveTo(route[0].x, route[0].y);
-      for (let i = 1; i < route.length; i++) target.lineTo(route[i].x, route[i].y);
-    };
-    ctx.clearRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Soft shadow and layered road shoulders.
-    traceRoute(); ctx.strokeStyle = 'rgba(12,25,18,0.48)'; ctx.lineWidth = 112; ctx.stroke();
-    traceRoute(); ctx.strokeStyle = '#59452f'; ctx.lineWidth = 100; ctx.stroke();
-    traceRoute(); ctx.strokeStyle = '#88704d'; ctx.lineWidth = 91; ctx.stroke();
-    traceRoute(); ctx.strokeStyle = '#b9a47b'; ctx.lineWidth = 82; ctx.stroke();
-
-    // Build cobbles on an offscreen layer, then mask them to the curved route.
-    const stoneCanvas = document.createElement('canvas');
-    stoneCanvas.width = MAP_WIDTH; stoneCanvas.height = MAP_HEIGHT;
-    const stoneCtx = stoneCanvas.getContext('2d');
-    let stoneState = (Number(this.seed) >>> 0) || 1;
-    const stoneRandom = () => {
-      stoneState = (Math.imul(stoneState, 1664525) + 1013904223) >>> 0;
-      return stoneState / 4294967296;
-    };
-    const stoneColors = ['#9c8968','#aa9875','#b6a27d','#c0ad87','#8f7e61','#c8b58e'];
-    for (let y = -12; y < MAP_HEIGHT + 20; y += 17) {
-      for (let x = -12; x < MAP_WIDTH + 20; x += 23) {
-        const cx = x + (stoneRandom() - 0.5) * 7;
-        const cy = y + (stoneRandom() - 0.5) * 6;
-        const w = 17 + stoneRandom() * 5;
-        const h = 10 + stoneRandom() * 4;
-        const color = stoneColors[Math.floor(stoneRandom() * stoneColors.length)];
-        stoneCtx.beginPath();
-        stoneCtx.moveTo(cx - w * 0.48, cy - h * 0.25);
-        stoneCtx.lineTo(cx - w * 0.28, cy - h * 0.5);
-        stoneCtx.lineTo(cx + w * 0.34, cy - h * 0.43);
-        stoneCtx.lineTo(cx + w * 0.5, cy - h * 0.08);
-        stoneCtx.lineTo(cx + w * 0.36, cy + h * 0.43);
-        stoneCtx.lineTo(cx - w * 0.34, cy + h * 0.48);
-        stoneCtx.closePath();
-        stoneCtx.fillStyle = color;
-        stoneCtx.fill();
-        stoneCtx.strokeStyle = 'rgba(69,57,40,0.58)';
-        stoneCtx.lineWidth = 1.25;
-        stoneCtx.stroke();
-        stoneCtx.beginPath();
-        stoneCtx.moveTo(cx - w * 0.2, cy - h * 0.23);
-        stoneCtx.lineTo(cx + w * 0.22, cy - h * 0.28);
-        stoneCtx.strokeStyle = 'rgba(238,220,180,0.22)';
-        stoneCtx.lineWidth = 1;
-        stoneCtx.stroke();
+    // Use the original Eraser stone-road PNG tiles (roads_2), not Canvas-drawn road art.
+    const straightTile = this.assetGroups.road.find(asset => /road2_01\\.png$/i.test(asset.path));
+    if (straightTile && this.textures.exists(straightTile.key)) {
+      const texture = this.textures.get(straightTile.key);
+      const source = texture.getSourceImage();
+      const roadWidth = 132;
+      const tileLength = 176;
+      const spacing = 132;
+      const route = this.map.route;
+      const cumulative = [0];
+      for (let i = 1; i < route.length; i++) {
+        cumulative[i] = cumulative[i - 1] + Math.hypot(route[i].x - route[i - 1].x, route[i].y - route[i - 1].y);
       }
+      const total = cumulative[cumulative.length - 1];
+      const sampleAt = distance => {
+        let i = 1;
+        while (i < cumulative.length - 1 && cumulative[i] < distance) i++;
+        const span = cumulative[i] - cumulative[i - 1] || 1;
+        const t = Phaser.Math.Clamp((distance - cumulative[i - 1]) / span, 0, 1);
+        const a = route[i - 1], b = route[i];
+        return { x: Phaser.Math.Linear(a.x, b.x, t), y: Phaser.Math.Linear(a.y, b.y, t),
+          angle: Math.atan2(b.y - a.y, b.x - a.x) };
+      };
+      for (let d = 0; d <= total; d += spacing) {
+        const p = sampleAt(Math.min(d, total));
+        // road2_01 is vertical in its source image; rotate its longitudinal axis to the route tangent.
+        const tile = this.add.image(p.x, p.y, straightTile.key)
+          .setDisplaySize(roadWidth, tileLength)
+          .setRotation(p.angle - Math.PI / 2)
+          .setDepth(0);
+        this.root.add(tile);
+      }
+    } else {
+      console.warn('[MapGenerator] Original roads_2/road2_01.png tile is missing; road tiles were not loaded.');
     }
-    const roadMask = document.createElement('canvas');
-    roadMask.width = MAP_WIDTH; roadMask.height = MAP_HEIGHT;
-    const maskCtx = roadMask.getContext('2d');
-    traceRoute(maskCtx);
-    maskCtx.lineCap = 'round'; maskCtx.lineJoin = 'round';
-    maskCtx.strokeStyle = '#fff'; maskCtx.lineWidth = 77; maskCtx.stroke();
-    stoneCtx.globalCompositeOperation = 'destination-in';
-    stoneCtx.drawImage(roadMask, 0, 0);
-    ctx.drawImage(stoneCanvas, 0, 0);
-
-    // Fine inner shoulder highlights make the road edge readable against grass.
-    traceRoute(); ctx.strokeStyle = 'rgba(226,207,163,0.62)'; ctx.lineWidth = 3; ctx.stroke();
-    roadTexture.refresh();
-    const roadImage = this.add.image(0, 0, roadKey).setOrigin(0).setDepth(0);
-    this.root.add(roadImage);
 
     // Use imported standalone vegetation images where available; keep safe procedural fallbacks.
     const vegetation = this.assetGroups.vegetation.filter(asset => {
