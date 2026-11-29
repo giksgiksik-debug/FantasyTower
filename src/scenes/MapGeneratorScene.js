@@ -106,27 +106,72 @@ export default class MapGeneratorScene extends Phaser.Scene {
       this.root.add(g);
     }
 
-    // Draw a clean, continuous road from the generated spline.
-    const path = new Phaser.Curves.Spline(this.map.route.flatMap(point => [point.x, point.y]));
-    const road = this.add.graphics();
-    road.lineStyle(104, 0x24372a, 0.52); path.draw(road, 320);
-    road.lineStyle(94, 0x57452f, 1); path.draw(road, 320);
-    road.lineStyle(82, 0x9b835c, 1); path.draw(road, 320);
-    road.lineStyle(68, 0xb4a078, 1); path.draw(road, 320);
-    for (let i = 4; i < this.map.route.length - 4; i += 5) {
-      const p = this.map.route[i], a = this.map.route[i - 1], b = this.map.route[i + 1];
-      const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1;
-      const nx = -dy / length, ny = dx / length;
-      road.lineStyle(1.5, 0x76674f, 0.55);
-      road.lineBetween(p.x + nx * 28, p.y + ny * 28, p.x - nx * 28, p.y - ny * 28);
-    }
-    road.setDepth(0);
-    this.root.add(road);
+    // Build one continuous, textured cobblestone road from the generated spline.
+    // The road is rasterized to a canvas so curves have no atlas seams or stretched panels.
+    const roadKey = 'generated-road-' + this.seed;
+    if (this.textures.exists(roadKey)) this.textures.remove(roadKey);
+    const roadTexture = this.textures.createCanvas(roadKey, MAP_WIDTH, MAP_HEIGHT);
+    const ctx = roadTexture.getContext();
+    const route = this.map.route;
+    const traceRoute = () => {
+      ctx.beginPath();
+      ctx.moveTo(route[0].x, route[0].y);
+      for (let i = 1; i < route.length; i++) ctx.lineTo(route[i].x, route[i].y);
+    };
+    ctx.clearRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
 
-    // Apply an imported standalone road tile along the generated spline.
-    const roadAsset = null; // Road tiles need semantic edge/straight/curve mapping before placement.
-    // Do not stretch a road atlas across the route: it creates visible repeating panels.
-    // Keep the clean spline road until individual road tiles are mapped to straight/curve/edge roles.
+    // Soft shadow and layered road shoulders.
+    traceRoute(); ctx.strokeStyle = 'rgba(12,25,18,0.48)'; ctx.lineWidth = 112; ctx.stroke();
+    traceRoute(); ctx.strokeStyle = '#59452f'; ctx.lineWidth = 100; ctx.stroke();
+    traceRoute(); ctx.strokeStyle = '#88704d'; ctx.lineWidth = 91; ctx.stroke();
+    traceRoute(); ctx.strokeStyle = '#b9a47b'; ctx.lineWidth = 82; ctx.stroke();
+
+    // Cobblestones are clipped to the curved road body, so every bend remains seamless.
+    ctx.save();
+    traceRoute(); ctx.lineWidth = 77; ctx.stroke(); ctx.clip();
+    let stoneState = (Number(this.seed) >>> 0) || 1;
+    const stoneRandom = () => {
+      stoneState = (Math.imul(stoneState, 1664525) + 1013904223) >>> 0;
+      return stoneState / 4294967296;
+    };
+    const stoneColors = ['#9c8968','#aa9875','#b6a27d','#c0ad87','#8f7e61','#c8b58e'];
+    for (let y = -12; y < MAP_HEIGHT + 20; y += 17) {
+      for (let x = -12; x < MAP_WIDTH + 20; x += 23) {
+        const cx = x + (stoneRandom() - 0.5) * 7;
+        const cy = y + (stoneRandom() - 0.5) * 6;
+        const w = 17 + stoneRandom() * 5;
+        const h = 10 + stoneRandom() * 4;
+        const color = stoneColors[Math.floor(stoneRandom() * stoneColors.length)];
+        ctx.beginPath();
+        ctx.moveTo(cx - w * 0.48, cy - h * 0.25);
+        ctx.lineTo(cx - w * 0.28, cy - h * 0.5);
+        ctx.lineTo(cx + w * 0.34, cy - h * 0.43);
+        ctx.lineTo(cx + w * 0.5, cy - h * 0.08);
+        ctx.lineTo(cx + w * 0.36, cy + h * 0.43);
+        ctx.lineTo(cx - w * 0.34, cy + h * 0.48);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(69,57,40,0.58)';
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - w * 0.2, cy - h * 0.23);
+        ctx.lineTo(cx + w * 0.22, cy - h * 0.28);
+        ctx.strokeStyle = 'rgba(238,220,180,0.22)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Fine inner shoulder highlights make the road edge readable against grass.
+    traceRoute(); ctx.strokeStyle = 'rgba(226,207,163,0.62)'; ctx.lineWidth = 3; ctx.stroke();
+    roadTexture.refresh();
+    const roadImage = this.add.image(0, 0, roadKey).setOrigin(0).setDepth(0);
+    this.root.add(roadImage);
 
     // Use imported standalone vegetation images where available; keep safe procedural fallbacks.
     const vegetation = this.assetGroups.vegetation.filter(asset => {
