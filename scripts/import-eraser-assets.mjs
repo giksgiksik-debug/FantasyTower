@@ -79,7 +79,7 @@ const images = pngFiles.map((assetPath) => {
 });
 
 function imagesKey(value) {
-  return value.replace(/\\.png$/i, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
+  return value.replace(/\.png$/i, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
 }
 
 const duplicateKeys = images.filter((item, index) =>
@@ -100,7 +100,7 @@ const runtimeManifest = {
 
 await fs.writeFile(
   path.join(outputRoot, 'runtime-manifest.json'),
-  JSON.stringify(runtimeManifest, null, 2) + '\\n',
+  JSON.stringify(runtimeManifest, null, 2) + '\n',
   'utf8'
 );
 
