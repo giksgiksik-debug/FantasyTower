@@ -17,19 +17,24 @@ export default class BootScene extends Phaser.Scene {
 
   create() {
     const params = new URLSearchParams(window.location.search);
-    const manifest = this.cache.json.get('eraser-runtime-manifest');
+    if (params.get('eraser') === '1') {
+      const manifest = this.cache.json.get('eraser-runtime-manifest');
+      const assets = Array.isArray(manifest?.images) ? manifest.images : [];
+      if (!assets.length) {
+        this.scene.start('EraserGalleryScene', {
+          error: 'Manifest missing or empty: /assets/eraser/runtime-manifest.json'
+        });
+        return;
+      }
 
-    if (params.get('eraser') === '1' && manifest?.images?.length) {
-      for (const asset of manifest.images) {
+      for (const asset of assets) {
         if (!asset?.key || !asset?.path) continue;
         const url = '/assets/eraser/' + asset.path.split('/').map(encodeURIComponent).join('/');
         this.load.image(asset.key, url);
       }
-      this.load.once('complete', () => {
-        this.scene.start('EraserGalleryScene');
-      });
+      this.load.once('complete', () => this.scene.start('EraserGalleryScene'));
       this.load.once('loaderror', (file) => {
-        console.error('[EraserGallery] Failed to load:', file?.src ?? file?.key);
+        console.error('[EraserGallery] Asset failed:', file?.src ?? file?.key);
       });
       this.load.start();
       return;
