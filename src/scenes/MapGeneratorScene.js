@@ -122,6 +122,24 @@ export default class MapGeneratorScene extends Phaser.Scene {
     road.setDepth(0);
     this.root.add(road);
 
+    // Apply an imported standalone road tile along the generated spline.
+    const roadAsset = this.assetGroups.road.find(asset => this.textures.exists(asset.key));
+    if (roadAsset) {
+      const stride = 6;
+      for (let i = 0; i < this.map.route.length - stride; i += stride) {
+        const a = this.map.route[i];
+        const b = this.map.route[i + stride];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const length = Math.hypot(dx, dy);
+        const segment = this.add.image((a.x + b.x) / 2, (a.y + b.y) / 2, roadAsset.key)
+          .setDisplaySize(length + 10, 66)
+          .setRotation(Math.atan2(dy, dx))
+          .setAlpha(0.34)
+          .setDepth(1);
+        this.root.add(segment);
+      }
+    }
+
     // Use imported standalone vegetation images where available; keep safe procedural fallbacks.
     const vegetation = this.assetGroups.vegetation.filter(asset => this.textures.exists(asset.key));
     for (const item of this.map.decorations) {
