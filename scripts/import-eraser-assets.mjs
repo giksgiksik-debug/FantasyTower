@@ -2,24 +2,34 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 
-const sourceArg = process.argv[2] || './FantasyTower_Assets_Ready';
-const sourceRoot = path.resolve(sourceArg);
+const sourceRoot = path.resolve(process.argv[2] || './FantasyTower_Assets_Ready');
 const outputRoot = path.resolve('public/assets/eraser');
+
+async function exists(target) {
+  try { await fs.access(target); return true; } catch { return false; }
+}
+
+async function walkPngs(root, relative = '') {
+  const absolute = path.join(root, relative);
+  const entries = await fs.readdir(absolute, { withFileTypes: true });
+  const found = [];
+  for (const entry of entries) {
+    const child = path.join(relative, entry.name);
+    if (entry.isDirectory()) found.push(...await walkPngs(root, child));
+    else if (entry.isFile() && entry.name.toLowerCase().endsWith('.png')) found.push(child.split(path.sep).join('/'));
+  }
+  return found.sort();
+}
 
 const required = [
   'ASSET_MANIFEST.json',
   'towers',
   'enemies/transparent',
   'environment/ground',
-  'processed/metadata/assets_index.json',
-  'processed/roads/tiles',
-  'processed/vegetation/sprites',
-  'processed/vfx/sprites/vfx_2'
+  'environment/roads',
+  'environment/vegetation',
+  'vfx/atlases'
 ];
-
-async function exists(target) {
-  try { await fs.access(target); return true; } catch { return false; }
-}
 
 for (const item of required) {
   if (!(await exists(path.join(sourceRoot, item)))) {
@@ -27,28 +37,15 @@ for (const item of required) {
   }
 }
 
-const sourceManifest = JSON.parse(
-  await fs.readFile(path.join(sourceRoot, 'ASSET_MANIFEST.json'), 'utf8')
-);
-const extractedIndex = JSON.parse(
-  await fs.readFile(path.join(sourceRoot, 'processed/metadata/assets_index.json'), 'utf8')
-);
-
+const sourceManifest = JSON.parse(await fs.readFile(path.join(sourceRoot, 'ASSET_MANIFEST.json'), 'utf8'));
 await fs.mkdir(outputRoot, { recursive: true });
 
-// Copy only runtime-ready art and the original atlases needed for future re-slicing.
-// Original JPG enemy sources and review-only VFX crops are deliberately excluded.
+// Copy the real package layout. Optional processed folders are copied when present.
 const copyPaths = [
-  'towers',
-  'enemies/transparent',
-  'environment/ground',
-  'environment/roads',
-  'environment/vegetation',
-  'vfx/atlases',
-  'processed/roads/tiles',
+  ...required.filter((item) => item !== 'ASSET_MANIFEST.json'),
   'processed/vegetation/sprites',
-  'processed/vfx/sprites/vfx_2',
-  'processed/metadata'
+  'processed/vfx/sprites',
+  'processed/roads/tiles'
 ];
 
 for (const relative of copyPaths) {
@@ -57,77 +54,56 @@ for (const relative of copyPaths) {
     await fs.cp(from, path.join(outputRoot, relative), { recursive: true, force: true });
   }
 }
+await fs.copyFile(
+  path.join(sourceRoot, 'ASSET_MANIFEST.json'),
+  path.join(outputRoot, 'ASSET_MANIFEST.json')
+);
 
-const images = [];
-const towerFiles = (await fs.readdir(path.join(sourceRoot, 'towers')))
-  .filter((name) => name.toLowerCase().endsWith('.png')).sort();
-towerFiles.forEach((file, index) => {
-  images.push({
-    key: `cat_tower_${String(index + 1).padStart(2, '0')}`,
-    path: `towers/${file}`,
-    category: 'tower',
-    source: file
-  });
+const pngFiles = await walkPngs(outputRoot);
+const images = pngFiles.map((assetPath) => {
+  const lower = assetPath.toLowerCase();
+  let category = 'environment';
+  if (lower.startsWith('towers/')) category = 'tower';
+  else if (lower.startsWith('enemies/')) category = 'enemy';
+  else if (lower.startsWith('vfx/') || lower.includes('/vfx/')) category = 'vfx';
+  else if (lower.includes('/ground/')) category = 'ground';
+  else if (lower.includes('/roads/')) category = 'road';
+  else if (lower.includes('/vegetation/')) category = 'vegetation';
+
+  return {
+    key: `eraser_${category}_${imagesKey(assetPath)}`,
+    path: assetPath,
+    category,
+    requiresVisualQA: category === 'enemy' || category === 'vfx'
+  };
 });
 
-const enemyFiles = (await fs.readdir(path.join(sourceRoot, 'enemies/transparent')))
-  .filter((name) => name.toLowerCase().endsWith('.png')).sort();
-enemyFiles.forEach((file, index) => {
-  images.push({
-    key: `rat_enemy_${String(index + 1).padStart(2, '0')}`,
-    path: `enemies/transparent/${file}`,
-    category: 'enemy',
-    source: file,
-    requiresVisualQA: true
-  });
-});
-
-const groundFiles = (await fs.readdir(path.join(sourceRoot, 'environment/ground')))
-  .filter((name) => name.toLowerCase().endsWith('.png')).sort();
-groundFiles.forEach((file, index) => {
-  images.push({
-    key: `ground_${String(index + 1).padStart(2, '0')}`,
-    path: `environment/ground/${file}`,
-    category: 'ground',
-    source: file
-  });
-});
-
-for (const asset of extractedIndex.assets || []) {
-  images.push({
-    key: asset.key,
-    path: asset.path,
-    category: asset.key.startsWith('road') ? 'road'
-      : asset.key.startsWith('vfx') ? 'vfx' : 'vegetation',
-    width: asset.width,
-    height: asset.height,
-    format: asset.format
-  });
+function imagesKey(value) {
+  return value.replace(/\\.png$/i, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
 }
 
-const keys = new Set();
-for (const image of images) {
-  if (keys.has(image.key)) throw new Error(`Duplicate asset key: ${image.key}`);
-  keys.add(image.key);
-  if (!(await exists(path.join(outputRoot, image.path)))) {
-    throw new Error(`Copied asset is missing: ${image.path}`);
-  }
+const duplicateKeys = images.filter((item, index) =>
+  images.findIndex((other) => other.key === item.key) !== index
+);
+if (duplicateKeys.length) {
+  throw new Error(`Duplicate generated asset keys: ${duplicateKeys.map((item) => item.key).join(', ')}`);
 }
 
 const runtimeManifest = {
   project: 'FantasyTower',
-  sourceArchive: sourceManifest.source_archive || 'Eraser.zip',
+  sourceArchive: 'FantasyTower_Assets_Ready_v2.zip',
   generatedAt: new Date().toISOString(),
+  sourceManifest,
   imageCount: images.length,
   images
 };
 
 await fs.writeFile(
   path.join(outputRoot, 'runtime-manifest.json'),
-  JSON.stringify(runtimeManifest, null, 2) + '\n',
+  JSON.stringify(runtimeManifest, null, 2) + '\\n',
   'utf8'
 );
 
-console.log(`Imported ${images.length} runtime images into public/assets/eraser`);
-console.log('Existing atlas and game files were not modified.');
-console.log('Enemy cutouts are marked requiresVisualQA and must be checked before release.');
+console.log(`Imported ${images.length} PNG assets into public/assets/eraser`);
+console.log('Original game atlas, map, scenes and gameplay data were not modified.');
+console.log('Enemy cutouts and VFX are marked for visual QA before gameplay use.');
