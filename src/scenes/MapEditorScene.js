@@ -145,8 +145,6 @@ export default class MapEditorScene extends Phaser.Scene {
     this.palette = this.add.container(1022, 82).setDepth(600);
     const mobilePalette = this.scale.width < 900;
     const pageSize = mobilePalette ? 4 : 12;
-    const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
-    this.palettePage = Phaser.Math.Clamp(this.palettePage, 0, pageCount - 1);
     this.palette.add(this.add.rectangle(0, 0, 248, mobilePalette ? 220 : 630, 0x111c2c, 0.97).setOrigin(0).setStrokeStyle(1, 0x52657e));
     this.palette.add(this.add.text(12, 10, 'БИБЛИОТЕКА ОБЪЕКТОВ', { fontSize: '13px', fontStyle: 'bold', color: '#f2d28c' }));
     this.palette.add(this.add.text(12, 31, this.assetStatus, { fontSize: '10px', color: '#aebdd0', wordWrap: { width: 220 } }));
@@ -163,6 +161,8 @@ export default class MapEditorScene extends Phaser.Scene {
       items.push({ key: asset.key, name: asset.path.split('/').pop(), type: 'decoration', path: asset.path });
     }
     this.paletteItems = items;
+    const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+    this.palettePage = Phaser.Math.Clamp(this.palettePage, 0, pageCount - 1);
     const visibleItems = items.slice(this.palettePage * pageSize, (this.palettePage + 1) * pageSize);
     visibleItems.forEach((item, index) => {
       const col = index % 2, row = Math.floor(index / 2);
