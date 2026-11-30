@@ -102,61 +102,48 @@ export default class MapGeneratorScene extends Phaser.Scene {
       this.root.add(g);
     }
 
-    // Road-only preview: build the route from the supplied orthogonal road pieces.
+    // Render exactly ONE original PNG per occupied grid cell.
+    // Never draw a second corner sprite over a straight tile: topology chooses the tile.
     const roadAsset = name => this.assetGroups.road.find(asset =>
       asset.path.toLowerCase().endsWith('/' + name.toLowerCase() + '.png'));
-    const vertical = roadAsset('road2_01');
-    const horizontal = roadAsset('road2_02');
-    const cornerAssets = ['road2_03','road2_04','road2_05','road2_06'].map(roadAsset);
+    const straightAsset = roadAsset('road2_01');
+    const cornerAsset = roadAsset('road2_03');
     const textureReady = asset => asset && this.textures.exists(asset.key);
-    const addNativeTile = (asset, x, y, rotation = 0) => {
-      if (!textureReady(asset)) return;
-      const source = this.textures.get(asset.key).getSourceImage();
-      this.root.add(this.add.image(x, y, asset.key)
-        .setDisplaySize(source.width * ROAD_SCALE, source.height * ROAD_SCALE)
-        .setRotation(rotation)
-        .setDepth(0));
-    };
 
-    const controls = this.map.controls;
-    // Draw straight runs with the matching orientation-specific PNG.
-    for (let i = 0; i < controls.length - 1; i++) {
-      const a = controls[i], b = controls[i + 1];
-      const horizontalRun = a.y === b.y;
-      const asset = horizontalRun ? horizontal : vertical;
-      if (!textureReady(asset)) continue;
-      const source = this.textures.get(asset.key).getSourceImage();
-      const displayWidth = source.width * ROAD_SCALE;
-      const displayHeight = source.height * ROAD_SCALE;
-      const tileLength = horizontalRun ? displayWidth : displayHeight;
-      const step = Math.max(36, tileLength * 0.68);
-      const length = Math.abs(horizontalRun ? b.x - a.x : b.y - a.y);
-      const direction = horizontalRun ? Math.sign(b.x - a.x) : Math.sign(b.y - a.y);
-      for (let d = 0; d <= length; d += step) {
-        const x = horizontalRun ? a.x + direction * Math.min(d, length) : a.x;
-        const y = horizontalRun ? a.y : a.y + direction * Math.min(d, length);
-        addNativeTile(asset, x, y, horizontalRun ? 0 : 0);
-      }
-    }
-
-    // Each 90-degree turn uses one of the original corner PNGs, rotated as a whole.
-    // Corner sprites are not stretched or combined with arbitrary spline overlays.
-    const cornerRotation = (incoming, outgoing) => {
-      if (incoming.x === 1 && outgoing.y === 1) return 0;
-      if (incoming.y === 1 && outgoing.x === -1) return Math.PI / 2;
-      if (incoming.x === -1 && outgoing.y === -1) return Math.PI;
-      if (incoming.y === -1 && outgoing.x === 1) return -Math.PI / 2;
-      if (incoming.x === 1 && outgoing.y === -1) return Math.PI / 2;
-      if (incoming.y === -1 && outgoing.x === -1) return Math.PI;
-      if (incoming.x === -1 && outgoing.y === 1) return -Math.PI / 2;
-      if (incoming.y === 1 && outgoing.x === 1) return 0;
+    const rotateForConnection = connections => {
+      const set = new Set(connections);
+      if (set.has('N') && set.has('S')) return 0;
+      if (set.has('E') && set.has('W')) return 90;
+      // Canonical corner assumed to connect North + East; rotate to requested pair.
+      if (set.has('N') && set.has('E')) return 0;
+      if (set.has('E') && set.has('S')) return 90;
+      if (set.has('S') && set.has('W')) return 180;
+      if (set.has('W') && set.has('N')) return 270;
+      // Gate cells have a single connection and use the straight tile aligned to it.
+      if (set.has('E') || set.has('W')) return 90;
       return 0;
     };
-    this.map.turns.forEach((turn, index) => {
-      const asset = cornerAssets[index % cornerAssets.length];
-      if (!textureReady(asset)) return;
-      addNativeTile(asset, turn.x, turn.y, cornerRotation(turn.inDirection, turn.outDirection));
-    });
+
+    for (const row of this.map.grid) {
+      for (const cell of row) {
+        if (!['ROAD', 'GATE_IN', 'GATE_OUT'].includes(cell.type)) continue;
+        const x = cell.col * this.map.tileSize + this.map.tileSize / 2;
+        const y = cell.row * this.map.tileSize + this.map.tileSize / 2;
+        const connections = cell.connections || [];
+        const isCorner = connections.length === 2 &&
+          !((connections.includes('N') && connections.includes('S')) ||
+            (connections.includes('E') && connections.includes('W')));
+        const asset = isCorner ? cornerAsset : straightAsset;
+        if (!textureReady(asset)) {
+          console.error('[MapGenerator] Missing road tile for cell', cell, asset?.path);
+          continue;
+        }
+        this.root.add(this.add.image(x, y, asset.key)
+          .setDisplaySize(this.map.tileSize, this.map.tileSize)
+          .setAngle(rotateForConnection(connections))
+          .setDepth(0));
+      }
+    }
 
     const entrance = this.add.text(18, this.map.route[0].y - 44, 'ВХОД', {
       fontSize: '18px', fontStyle: 'bold', color: '#ffe7a6', backgroundColor: '#26382a', padding: {x:8,y:5}
