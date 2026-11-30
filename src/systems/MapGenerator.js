@@ -230,7 +230,11 @@ export function generateMap(seed = 1) {
     const checkpoints = CHECKPOINT_COLUMNS.map(col => ({ col, row }));
     best = {
       path, checkpoints,
-      validation: { valid: true, errors: [], fallback: true },
+      validation: {
+        valid: false,
+        errors: ['Checkpoint search failed; emergency straight route is preview-only'],
+        fallback: true
+      },
       fitness: scorePath(path, GRID_COLS, GRID_ROWS)
     };
   }
