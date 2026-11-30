@@ -1,0 +1,321 @@
+import Phaser from 'phaser';
+
+const DESIGN = { width: 1280, height: 720, mapWidth: 1280, mapHeight: 714 };
+const PANEL = 250;
+const MODES = [
+  ['route', 'МАРШРУТ'],
+  ['pads', 'ПЛОЩАДКИ'],
+  ['objects', 'ДЕКОР'],
+  ['select', 'ВЫБОР']
+];
+
+export default class MapEditorScene extends Phaser.Scene {
+  constructor() {
+    super('MapEditorScene');
+    this.mode = 'route';
+    this.route = [];
+    this.towerPads = [];
+    this.objects = [];
+    this.selectedAsset = null;
+    this.selectedObject = null;
+    this.dragging = false;
+    this.assetEntries = [];
+    this.palettePage = 0;
+    this.mapRect = { x: 18, y: 92, width: 994, height: 555 };
+    this.assetStatus = 'Загрузка библиотеки…';
+  }
+
+  preload() {
+    this.load.image('editor-world-map', '/assets/maps/world-map.jpg');
+    this.load.image('editor-rat-gate', '/assets/editor/rat_gate.png');
+    this.load.image('editor-cat-castle', '/assets/editor/cat_castle.png');
+    this.load.image('editor-tower-pad', '/assets/editor/tower_pad.png');
+    this.load.image('editor-tower-pad-active', '/assets/editor/tower_pad_active.png');
+    this.load.json('editor-runtime-manifest', '/assets/eraser/runtime-manifest.json');
+  }
+
+  create() {
+    this.cameras.main.setBackgroundColor('#111a28');
+    this.loadManifestAssets();
+    this.createMapCanvas();
+    this.createToolbar();
+    this.createPalette();
+    this.createHelp();
+    this.input.on('pointerdown', this.onPointerDown, this);
+    this.input.on('pointermove', this.onPointerMove, this);
+    this.input.on('pointerup', this.onPointerUp, this);
+    this.input.on('wheel', this.onWheel, this);
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this);
+    });
+    this.layout();
+    this.redraw();
+  }
+
+  loadManifestAssets() {
+    const manifest = this.cache.json.get('editor-runtime-manifest');
+    const images = Array.isArray(manifest?.images) ? manifest.images : [];
+    this.assetEntries = images.filter(item => item?.key && item?.path);
+    for (const asset of this.assetEntries) {
+      const url = '/assets/eraser/' + asset.path.split('/').map(encodeURIComponent).join('/');
+      if (!this.textures.exists(asset.key)) this.load.image(asset.key, url);
+    }
+    this.load.once('complete', () => {
+      this.assetStatus = this.assetEntries.length
+        ? 'Библиотека: ' + this.assetEntries.length + ' спрайтов'
+        : 'Библиотека Eraser пока не подключена';
+      this.createPalette();
+    });
+    this.load.once('loaderror', file => {
+      console.warn('[MapEditor] Asset failed:', file?.src || file?.key);
+    });
+    if (this.assetEntries.length) this.load.start();
+    else {
+      this.assetStatus = 'Нет runtime-manifest.json — пока доступны основные объекты';
+      this.createPalette();
+    }
+  }
+
+  createMapCanvas() {
+    this.mapLayer = this.add.container(0, 0).setDepth(1);
+    const bg = this.add.rectangle(0, 0, DESIGN.mapWidth, DESIGN.mapHeight, 0x315238).setOrigin(0);
+    this.mapLayer.add(bg);
+    if (this.textures.exists('editor-world-map')) {
+      this.mapLayer.add(this.add.image(DESIGN.mapWidth / 2, DESIGN.mapHeight / 2, 'editor-world-map')
+        .setDisplaySize(DESIGN.mapWidth, DESIGN.mapHeight));
+    } else {
+      const grass = this.add.graphics();
+      grass.fillStyle(0x41653d, 1); grass.fillRect(0, 0, DESIGN.mapWidth, DESIGN.mapHeight);
+      grass.lineStyle(1, 0x658453, 0.35);
+      for (let x = 0; x <= DESIGN.mapWidth; x += 64) grass.lineBetween(x, 0, x, DESIGN.mapHeight);
+      for (let y = 0; y <= DESIGN.mapHeight; y += 64) grass.lineBetween(0, y, DESIGN.mapWidth, y);
+      this.mapLayer.add(grass);
+    }
+    this.mapLayer.setSize(DESIGN.mapWidth, DESIGN.mapHeight);
+    this.routeGraphics = this.add.graphics().setDepth(30);
+    this.objectLayer = this.add.container(0, 0).setDepth(20);
+    this.markerLayer = this.add.container(0, 0).setDepth(40);
+    this.mapLayer.add([this.objectLayer, this.routeGraphics, this.markerLayer]);
+  }
+
+  createToolbar() {
+    this.toolbar = this.add.container(0, 0).setDepth(500);
+    this.toolbar.add(this.add.rectangle(0, 0, DESIGN.width, 76, 0x0b1220, 0.98).setOrigin(0));
+    this.toolbar.add(this.add.text(18, 10, 'FANTASYTOWER · РЕДАКТОР КАРТЫ', {
+      fontSize: '18px', fontStyle: 'bold', color: '#f4d28a'
+    }));
+    this.modeButtons = {};
+    MODES.forEach(([mode, label], index) => {
+      const x = 18 + index * 142;
+      const bg = this.add.rectangle(x, 48, 132, 28, mode === this.mode ? 0x2f7657 : 0x26364c)
+        .setOrigin(0).setInteractive({ useHandCursor: true });
+      const text = this.add.text(x + 66, 62, label, { fontSize: '11px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(.5);
+      bg.on('pointerdown', () => this.setMode(mode));
+      this.toolbar.add([bg, text]);
+      this.modeButtons[mode] = bg;
+    });
+    const exportBtn = this.add.rectangle(1065, 14, 195, 48, 0x92652c).setOrigin(0).setInteractive({ useHandCursor: true });
+    const exportText = this.add.text(1162, 38, 'ЭКСПОРТ JSON ↓', { fontSize: '14px', fontStyle: 'bold', color: '#fff' }).setOrigin(.5);
+    exportBtn.on('pointerdown', () => this.exportMap());
+    this.toolbar.add([exportBtn, exportText]);
+    const back = this.add.text(920, 22, '← ИГРА', { fontSize: '13px', color: '#d5e2f0' }).setInteractive({ useHandCursor: true });
+    back.on('pointerdown', () => this.scene.start('GameScene'));
+    this.toolbar.add(back);
+  }
+
+  createPalette() {
+    this.palette?.destroy();
+    this.palette = this.add.container(1022, 82).setDepth(600);
+    this.palette.add(this.add.rectangle(0, 0, 248, 630, 0x111c2c, 0.97).setOrigin(0).setStrokeStyle(1, 0x52657e));
+    this.palette.add(this.add.text(12, 10, 'БИБЛИОТЕКА ОБЪЕКТОВ', { fontSize: '13px', fontStyle: 'bold', color: '#f2d28c' }));
+    this.palette.add(this.add.text(12, 31, this.assetStatus, { fontSize: '10px', color: '#aebdd0', wordWrap: { width: 220 } }));
+    const items = [
+      { key: 'editor-rat-gate', name: 'Крысиные ворота', type: 'special', role: 'ratGate' },
+      { key: 'editor-cat-castle', name: 'Замок котиков', type: 'special', role: 'catCastle' },
+      { key: 'editor-tower-pad', name: 'Площадка башни', type: 'pad' },
+      { key: 'editor-tower-pad-active', name: 'Площадка активная', type: 'padActive' }
+    ];
+    for (const asset of this.assetEntries) {
+      if (!this.textures.exists(asset.key)) continue;
+      const path = asset.path.toLowerCase();
+      if (/ground|roads|road|atlas|sheet/.test(path)) continue;
+      items.push({ key: asset.key, name: asset.path.split('/').pop(), type: 'decoration', path: asset.path });
+    }
+    this.paletteItems = items;
+    items.forEach((item, index) => {
+      const col = index % 2, row = Math.floor(index / 2);
+      const x = 12 + col * 116, y = 78 + row * 94;
+      const card = this.add.rectangle(x, y, 106, 84, 0x223149).setOrigin(0).setStrokeStyle(1, 0x405775)
+        .setInteractive({ useHandCursor: true });
+      const thumb = this.textures.exists(item.key)
+        ? this.add.image(x + 53, y + 34, item.key).setDisplaySize(78, 56)
+        : this.add.text(x + 53, y + 34, item.type === 'pad' ? '🐾' : item.role === 'ratGate' ? '🐀' : item.role === 'catCastle' ? '🏰' : '＋',
+          { fontSize: '30px', color: '#fff' }).setOrigin(.5);
+      const label = this.add.text(x + 53, y + 68, item.name, {
+        fontSize: '9px', color: '#edf3fb', align: 'center', wordWrap: { width: 100 }
+      }).setOrigin(.5);
+      card.on('pointerdown', () => {
+        this.selectedAsset = item;
+        if (item.type === 'pad' || item.type === 'padActive') this.setMode('pads');
+        else if (item.type === 'decoration' || item.type === 'special') this.setMode('objects');
+        this.showStatus('Выбран объект: ' + item.name + '. Коснись карты для размещения.');
+      });
+      this.palette.add([card, thumb, label]);
+    });
+    this.palette.add(this.add.text(12, 596, 'Выбери объект → коснись карты', { fontSize: '10px', color: '#9fb1c7' }));
+  }
+
+  createHelp() {
+    this.statusText = this.add.text(18, 660, 'Маршрут: поставь первую точку у крысиных ворот, затем добавляй точки вдоль дороги.', {
+      fontSize: '12px', color: '#ffffff', backgroundColor: '#101827', padding: { x: 8, y: 6 }
+    }).setDepth(700);
+  }
+
+  showStatus(message) { this.statusText?.setText(message); }
+
+  setMode(mode) {
+    this.mode = mode;
+    for (const [name, button] of Object.entries(this.modeButtons || {})) button.setFillStyle(name === mode ? 0x2f7657 : 0x26364c);
+    const hints = {
+      route: 'МАРШРУТ: первое касание — крысиные ворота, последнее — замок котиков. Следующие касания добавляют точки.',
+      pads: 'ПЛОЩАДКИ: выбери площадку справа и коснись карты для установки.',
+      objects: 'ДЕКОР: выбери спрайт справа и коснись карты для размещения.',
+      select: 'ВЫБОР: коснись объекта, чтобы выбрать и перетащить его. Повторное касание удаляет выбранный объект кнопкой DEL.'
+    };
+    this.showStatus(hints[mode]);
+  }
+
+  toMapPoint(pointer) {
+    const x = (pointer.x - this.mapRect.x - this.mapOffset.x) / this.mapScale;
+    const y = (pointer.y - this.mapRect.y - this.mapOffset.y) / this.mapScale;
+    if (x < 0 || y < 0 || x > DESIGN.mapWidth || y > DESIGN.mapHeight) return null;
+    return { x: Math.round(x), y: Math.round(y) };
+  }
+
+  onPointerDown(pointer) {
+    if (pointer.x > 1020 || pointer.y < 82 || pointer.y > 650) return;
+    const point = this.toMapPoint(pointer);
+    if (!point) return;
+    if (this.mode === 'route') {
+      this.route.push(point);
+      this.redraw();
+      this.showStatus(this.route.length === 1
+        ? 'Начало маршрута задано у крысиных ворот. Продолжай отмечать дорогу.'
+        : 'Точек маршрута: ' + this.route.length + '. Последняя точка станет целью у замка котиков.');
+      return;
+    }
+    if (this.mode === 'pads') {
+      this.towerPads.push({ ...point, asset: this.selectedAsset?.key || 'editor-tower-pad', scale: 1, rotation: 0 });
+      this.redraw();
+      this.showStatus('Площадка добавлена. Всего: ' + this.towerPads.length);
+      return;
+    }
+    if (this.mode === 'objects') {
+      if (!this.selectedAsset) { this.showStatus('Сначала выбери спрайт в библиотеке справа.'); return; }
+      this.objects.push({ ...point, asset: this.selectedAsset.key, path: this.selectedAsset.path || null, scale: 1, rotation: 0, role: this.selectedAsset.role || null });
+      this.redraw();
+      this.showStatus('Объект размещён. Всего объектов: ' + this.objects.length);
+      return;
+    }
+    this.selectAt(point);
+  }
+
+  selectAt(point) {
+    let best = null, bestDistance = 60;
+    for (const item of [...this.objects, ...this.towerPads]) {
+      const d = Phaser.Math.Distance.Between(point.x, point.y, item.x, item.y);
+      if (d < bestDistance) { best = item; bestDistance = d; }
+    }
+    this.selectedObject = best;
+    if (best) {
+      this.dragging = true;
+      this.showStatus('Объект выбран. Перетащи его пальцем. Нажми Delete/Backspace для удаления.');
+    } else this.showStatus('Объект не найден. Выбери объект или переключись в режим размещения.');
+    this.redraw();
+  }
+
+  onPointerMove(pointer) {
+    if (!this.dragging || !this.selectedObject || !pointer.isDown) return;
+    const point = this.toMapPoint(pointer);
+    if (!point) return;
+    this.selectedObject.x = point.x; this.selectedObject.y = point.y;
+    this.redraw();
+  }
+
+  onPointerUp() { this.dragging = false; }
+
+  onWheel(pointer, over, dx, dy) {
+    if (pointer.x < this.mapRect.x || pointer.x > 1010) return;
+    const old = this.mapScale;
+    this.mapScale = Phaser.Math.Clamp(this.mapScale * (dy > 0 ? .92 : 1.08), .45, 1.4);
+    this.layout();
+    this.showStatus('Масштаб карты: ' + Math.round(this.mapScale * 100) + '%');
+  }
+
+  redraw() {
+    this.objectLayer.removeAll(true);
+    this.markerLayer.removeAll(true);
+    this.routeGraphics.clear();
+    if (this.route.length) {
+      this.routeGraphics.lineStyle(12, 0xffd36c, .9);
+      this.routeGraphics.beginPath(); this.routeGraphics.moveTo(this.route[0].x, this.route[0].y);
+      this.route.slice(1).forEach(p => this.routeGraphics.lineTo(p.x, p.y));
+      this.routeGraphics.strokePath();
+      this.route.forEach((p, i) => {
+        const marker = this.add.circle(p.x, p.y, i === 0 || i === this.route.length - 1 ? 13 : 8,
+          i === 0 ? 0x32c8ff : i === this.route.length - 1 ? 0xff5858 : 0xffd36c, 1).setStrokeStyle(2, 0x101827);
+        this.markerLayer.add(marker);
+        this.markerLayer.add(this.add.text(p.x + 12, p.y - 20, String(i + 1), { fontSize: '14px', fontStyle: 'bold', color: '#ffffff' }));
+      });
+    }
+    this.towerPads.forEach((pad, i) => {
+      const key = this.textures.exists(pad.asset) ? pad.asset : 'editor-tower-pad';
+      if (this.textures.exists(key)) this.objectLayer.add(this.add.image(pad.x, pad.y, key).setDisplaySize(78 * pad.scale, 78 * pad.scale).setAngle(pad.rotation || 0));
+      else this.objectLayer.add(this.add.circle(pad.x, pad.y, 30, 0x9ca8b5).setStrokeStyle(4, 0xe6d9b7));
+      this.objectLayer.add(this.add.text(pad.x, pad.y + 37, 'P' + (i + 1), { fontSize: '12px', color: '#ffffff', backgroundColor: '#172333' }).setOrigin(.5));
+    });
+    this.objects.forEach(item => {
+      if (this.textures.exists(item.asset)) this.objectLayer.add(this.add.image(item.x, item.y, item.asset).setDisplaySize(110 * item.scale, 110 * item.scale).setAngle(item.rotation || 0));
+      else this.objectLayer.add(this.add.circle(item.x, item.y, 28, 0xd7ad58).setStrokeStyle(2, 0xffffff));
+    });
+    if (this.selectedObject) this.markerLayer.add(this.add.circle(this.selectedObject.x, this.selectedObject.y, 48).setStrokeStyle(2, 0x44d7ff));
+    this.positionMap();
+  }
+
+  positionMap() {
+    if (!this.mapLayer) return;
+    this.mapLayer.setScale(this.mapScale).setPosition(this.mapRect.x + this.mapOffset.x, this.mapRect.y + this.mapOffset.y);
+  }
+
+  layout() {
+    const { width, height } = this.scale;
+    this.mapScale = this.mapScale || Math.min((width - PANEL - 42) / DESIGN.mapWidth, (height - 150) / DESIGN.mapHeight);
+    this.mapOffset = this.mapOffset || { x: 0, y: 0 };
+    this.positionMap();
+    this.toolbar?.setScale(Math.min(1, width / DESIGN.width));
+    this.palette?.setPosition(Math.max(width - PANEL - 10, 0), 82);
+    this.statusText?.setY(height - 44);
+  }
+
+  exportMap() {
+    const data = {
+      mapId: 'green_valley_01',
+      mapSize: { width: DESIGN.mapWidth, height: DESIGN.mapHeight },
+      route: this.route,
+      towerPads: this.towerPads,
+      objects: this.objects,
+      endpoints: {
+        ratGate: this.route[0] || null,
+        catCastle: this.route.at(-1) || null
+      },
+      exportVersion: 1
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'green_valley_01.json'; a.click();
+    URL.revokeObjectURL(url);
+    this.showStatus('JSON экспортирован. Передай файл ChatGPT для интеграции в игру.');
+  }
+}
