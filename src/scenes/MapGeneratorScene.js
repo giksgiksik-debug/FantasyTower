@@ -107,9 +107,8 @@ export default class MapGeneratorScene extends Phaser.Scene {
 
     // Render the road as a continuous ribbon using the original Eraser road PNGs.
     // Straight tile strips overlap densely along the spline; dedicated corner sprites cover bends.
-    const roadAsset = name => this.assetGroups.road.find(asset => new RegExp(name + '\\\\.png$', 'i').test(asset.path));
+    const roadAsset = name => this.assetGroups.road.find(asset => asset.path.toLowerCase().endsWith('/' + name.toLowerCase() + '.png'));
     const straight = roadAsset('road2_01');
-    const horizontal = roadAsset('road2_02');
     const curveNames = ['road2_03','road2_04','road2_05','road2_06','road2_07'];
     const curves = curveNames.map(roadAsset).filter(Boolean);
     const route = this.map.route;
@@ -134,7 +133,6 @@ export default class MapGeneratorScene extends Phaser.Scene {
       const step = 34;
       for (let d = 0; d <= total; d += step) {
         const p = sampleAt(Math.min(d, total));
-        const source = this.textures.get(straight.key).getSourceImage();
         const tile = this.add.image(p.x, p.y, straight.key)
           .setDisplaySize(roadWidth, stripLength)
           .setRotation(p.angle - Math.PI / 2)
