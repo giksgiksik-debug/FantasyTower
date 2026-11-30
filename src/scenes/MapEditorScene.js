@@ -21,6 +21,7 @@ export default class MapEditorScene extends Phaser.Scene {
     this.dragging = false;
     this.assetEntries = [];
     this.palettePage = 0;
+    this.panelX = 1022;
     this.mapRect = { x: 18, y: 92, width: 994, height: 555 };
     this.assetStatus = 'Загрузка библиотеки…';
   }
@@ -45,6 +46,8 @@ export default class MapEditorScene extends Phaser.Scene {
     this.input.on('pointermove', this.onPointerMove, this);
     this.input.on('pointerup', this.onPointerUp, this);
     this.input.on('wheel', this.onWheel, this);
+    this.input.keyboard?.on('keydown-DELETE', () => this.deleteSelected());
+    this.input.keyboard?.on('keydown-BACKSPACE', () => this.deleteSelected());
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this);
@@ -194,7 +197,7 @@ export default class MapEditorScene extends Phaser.Scene {
   }
 
   onPointerDown(pointer) {
-    if (pointer.x > 1020 || pointer.y < 82 || pointer.y > 650) return;
+    if (pointer.x > this.panelX - 8 || pointer.y < 82 || pointer.y > this.scale.height - 150) return;
     const point = this.toMapPoint(pointer);
     if (!point) return;
     if (this.mode === 'route') {
@@ -245,10 +248,18 @@ export default class MapEditorScene extends Phaser.Scene {
 
   onPointerUp() { this.dragging = false; }
 
+  deleteSelected() {
+    if (!this.selectedObject) return;
+    this.towerPads = this.towerPads.filter(item => item !== this.selectedObject);
+    this.objects = this.objects.filter(item => item !== this.selectedObject);
+    this.selectedObject = null;
+    this.redraw();
+    this.showStatus('Выбранный объект удалён.');
+  }
+
   onWheel(pointer, over, dx, dy) {
     if (pointer.x < this.mapRect.x || pointer.x > 1010) return;
-    const old = this.mapScale;
-    this.mapScale = Phaser.Math.Clamp(this.mapScale * (dy > 0 ? .92 : 1.08), .45, 1.4);
+    this.zoomFactor = Phaser.Math.Clamp((this.zoomFactor || 1) * (dy > 0 ? .92 : 1.08), 1, 2.8);
     this.layout();
     this.showStatus('Масштаб карты: ' + Math.round(this.mapScale * 100) + '%');
   }
@@ -268,6 +279,16 @@ export default class MapEditorScene extends Phaser.Scene {
         this.markerLayer.add(marker);
         this.markerLayer.add(this.add.text(p.x + 12, p.y - 20, String(i + 1), { fontSize: '14px', fontStyle: 'bold', color: '#ffffff' }));
       });
+    }
+    if (this.route.length) {
+      const start = this.route[0];
+      const end = this.route[this.route.length - 1];
+      if (this.textures.exists('editor-rat-gate')) this.markerLayer.add(this.add.image(start.x, start.y - 38, 'editor-rat-gate').setDisplaySize(104, 104));
+      else this.markerLayer.add(this.add.text(start.x, start.y - 42, 'RAT GATE', { fontSize: '15px', color: '#ffffff', backgroundColor: '#572d35', padding: { x: 5, y: 3 } }).setOrigin(.5));
+      if (this.route.length > 1) {
+        if (this.textures.exists('editor-cat-castle')) this.markerLayer.add(this.add.image(end.x, end.y - 42, 'editor-cat-castle').setDisplaySize(112, 112));
+        else this.markerLayer.add(this.add.text(end.x, end.y - 42, 'CAT CASTLE', { fontSize: '15px', color: '#ffffff', backgroundColor: '#244a78', padding: { x: 5, y: 3 } }).setOrigin(.5));
+      }
     }
     this.towerPads.forEach((pad, i) => {
       const key = this.textures.exists(pad.asset) ? pad.asset : 'editor-tower-pad';
@@ -290,12 +311,24 @@ export default class MapEditorScene extends Phaser.Scene {
 
   layout() {
     const { width, height } = this.scale;
-    this.mapScale = this.mapScale || Math.min((width - PANEL - 42) / DESIGN.mapWidth, (height - 150) / DESIGN.mapHeight);
-    this.mapOffset = this.mapOffset || { x: 0, y: 0 };
+    const landscapeEditor = width >= 900;
+    this.panelX = landscapeEditor ? width - PANEL - 10 : 8;
+    this.mapRect = landscapeEditor
+      ? { x: 14, y: 92, width: Math.max(260, width - PANEL - 42), height: height - 150 }
+      : { x: 10, y: 92, width: width - 20, height: Math.max(130, height - 255) };
+    const fitScale = Math.min(this.mapRect.width / DESIGN.mapWidth, this.mapRect.height / DESIGN.mapHeight);
+    this.mapScale = Math.max(.12, fitScale * (this.zoomFactor || 1));
+    this.mapOffset = {
+      x: Math.max(0, (this.mapRect.width - DESIGN.mapWidth * this.mapScale) / 2),
+      y: Math.max(0, (this.mapRect.height - DESIGN.mapHeight * this.mapScale) / 2)
+    };
+    this.mapRect.x += this.mapOffset.x;
+    this.mapRect.y += this.mapOffset.y;
     this.positionMap();
     this.toolbar?.setScale(Math.min(1, width / DESIGN.width));
-    this.palette?.setPosition(Math.max(width - PANEL - 10, 0), 82);
-    this.statusText?.setY(height - 44);
+    this.palette?.setPosition(this.panelX, landscapeEditor ? 82 : height - 146);
+    this.palette?.setScale(landscapeEditor ? 1 : Math.min(1, (width - 16) / 248));
+    this.statusText?.setPosition(12, height - 36);
   }
 
   exportMap() {
