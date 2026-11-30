@@ -143,7 +143,11 @@ export default class MapEditorScene extends Phaser.Scene {
   createPalette() {
     this.palette?.destroy();
     this.palette = this.add.container(1022, 82).setDepth(600);
-    this.palette.add(this.add.rectangle(0, 0, 248, 630, 0x111c2c, 0.97).setOrigin(0).setStrokeStyle(1, 0x52657e));
+    const mobilePalette = this.scale.width < 900;
+    const pageSize = mobilePalette ? 4 : 12;
+    const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+    this.palettePage = Phaser.Math.Clamp(this.palettePage, 0, pageCount - 1);
+    this.palette.add(this.add.rectangle(0, 0, 248, mobilePalette ? 220 : 630, 0x111c2c, 0.97).setOrigin(0).setStrokeStyle(1, 0x52657e));
     this.palette.add(this.add.text(12, 10, 'БИБЛИОТЕКА ОБЪЕКТОВ', { fontSize: '13px', fontStyle: 'bold', color: '#f2d28c' }));
     this.palette.add(this.add.text(12, 31, this.assetStatus, { fontSize: '10px', color: '#aebdd0', wordWrap: { width: 220 } }));
     const items = [
@@ -159,16 +163,17 @@ export default class MapEditorScene extends Phaser.Scene {
       items.push({ key: asset.key, name: asset.path.split('/').pop(), type: 'decoration', path: asset.path });
     }
     this.paletteItems = items;
-    items.forEach((item, index) => {
+    const visibleItems = items.slice(this.palettePage * pageSize, (this.palettePage + 1) * pageSize);
+    visibleItems.forEach((item, index) => {
       const col = index % 2, row = Math.floor(index / 2);
-      const x = 12 + col * 116, y = 78 + row * 94;
-      const card = this.add.rectangle(x, y, 106, 84, 0x223149).setOrigin(0).setStrokeStyle(1, 0x405775)
+      const x = 12 + col * 116, y = mobilePalette ? 58 + row * 72 : 78 + row * 94;
+      const card = this.add.rectangle(x, y, 106, mobilePalette ? 64 : 84, 0x223149).setOrigin(0).setStrokeStyle(1, 0x405775)
         .setInteractive({ useHandCursor: true });
       const thumb = this.textures.exists(item.key)
-        ? this.add.image(x + 53, y + 34, item.key).setDisplaySize(78, 56)
-        : this.add.text(x + 53, y + 34, item.type === 'pad' ? '🐾' : item.role === 'ratGate' ? '🐀' : item.role === 'catCastle' ? '🏰' : '＋',
-          { fontSize: '30px', color: '#fff' }).setOrigin(.5);
-      const label = this.add.text(x + 53, y + 68, item.name, {
+        ? this.add.image(x + 53, y + (mobilePalette ? 24 : 34), item.key).setDisplaySize(78, mobilePalette ? 34 : 56)
+        : this.add.text(x + 53, y + (mobilePalette ? 23 : 34), item.type === 'pad' ? '🐾' : item.role === 'ratGate' ? '🐀' : item.role === 'catCastle' ? '🏰' : '＋',
+          { fontSize: mobilePalette ? '22px' : '30px', color: '#fff' }).setOrigin(.5);
+      const label = this.add.text(x + 53, y + (mobilePalette ? 51 : 68), item.name, {
         fontSize: '9px', color: '#edf3fb', align: 'center', wordWrap: { width: 100 }
       }).setOrigin(.5);
       card.on('pointerdown', () => {
@@ -179,7 +184,12 @@ export default class MapEditorScene extends Phaser.Scene {
       });
       this.palette.add([card, thumb, label]);
     });
-    this.palette.add(this.add.text(12, 596, 'Выбери объект → коснись карты', { fontSize: '10px', color: '#9fb1c7' }));
+    const pageText = this.add.text(12, mobilePalette ? 202 : 596, (this.palettePage + 1) + ' / ' + pageCount, { fontSize: '10px', color: '#9fb1c7' });
+    const prev = this.add.text(166, mobilePalette ? 198 : 592, '‹', { fontSize: '22px', color: '#ffffff' }).setInteractive({ useHandCursor: true });
+    const next = this.add.text(208, mobilePalette ? 198 : 592, '›', { fontSize: '22px', color: '#ffffff' }).setInteractive({ useHandCursor: true });
+    prev.on('pointerdown', () => { this.palettePage = (this.palettePage - 1 + pageCount) % pageCount; this.createPalette(); });
+    next.on('pointerdown', () => { this.palettePage = (this.palettePage + 1) % pageCount; this.createPalette(); });
+    this.palette.add([pageText, prev, next]);
   }
 
   createHelp() {
@@ -211,7 +221,8 @@ export default class MapEditorScene extends Phaser.Scene {
 
   onPointerDown(pointer) {
     const landscapeEditor = this.scale.width >= 900;
-    if ((landscapeEditor && pointer.x > this.panelX - 8) || pointer.y < 82 || pointer.y > this.scale.height - 150) return;
+    const paletteTop = landscapeEditor ? 82 : this.scale.height - 230;
+    if ((landscapeEditor && pointer.x > this.panelX - 8) || pointer.y < 82 || pointer.y > paletteTop) return;
     const point = this.toMapPoint(pointer);
     if (!point) return;
     if (this.mode === 'route') {
@@ -329,7 +340,7 @@ export default class MapEditorScene extends Phaser.Scene {
     this.panelX = landscapeEditor ? width - PANEL - 10 : 8;
     this.mapRect = landscapeEditor
       ? { x: 14, y: 92, width: Math.max(260, width - PANEL - 42), height: height - 150 }
-      : { x: 10, y: 92, width: width - 20, height: Math.max(130, height - 255) };
+      : { x: 10, y: 92, width: width - 20, height: Math.max(130, height - 340) };
     const fitScale = Math.min(this.mapRect.width / DESIGN.mapWidth, this.mapRect.height / DESIGN.mapHeight);
     this.mapScale = Math.max(.12, fitScale * (this.zoomFactor || 1));
     this.mapOffset = {
@@ -338,7 +349,7 @@ export default class MapEditorScene extends Phaser.Scene {
     };
     this.positionMap();
     this.toolbar?.setScale(Math.min(1, width / DESIGN.width));
-    this.palette?.setPosition(landscapeEditor ? this.panelX : Math.max(8, (width - 248) / 2), landscapeEditor ? 82 : height - 146);
+    this.palette?.setPosition(landscapeEditor ? this.panelX : Math.max(8, (width - 248) / 2), landscapeEditor ? 82 : height - 230);
     this.palette?.setScale(1);
     this.statusText?.setPosition(12, height - 36);
   }
