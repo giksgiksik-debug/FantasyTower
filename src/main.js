@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import BootScene from './scenes/BootScene.js';
 import GameScene from './scenes/GameScene.js';
 import EraserGalleryScene from './scenes/EraserGalleryScene.js';
-import MapGeneratorScene from './scenes/MapGeneratorScene.js';
 import './style.css';
 
 async function startEraserGallery() {
@@ -80,7 +79,7 @@ if (new URLSearchParams(window.location.search).get('eraser') === '1') {
       width: 1280,
       height: 720
     },
-    scene: [BootScene, GameScene, EraserGalleryScene, MapGeneratorScene],
+    scene: [BootScene, GameScene, EraserGalleryScene],
     render: {
       antialias: true,
       pixelArt: false,
