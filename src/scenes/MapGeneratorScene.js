@@ -169,23 +169,30 @@ export default class MapGeneratorScene extends Phaser.Scene {
       fontSize: '15px', fontStyle: 'bold', color: '#fff0c5'
     });
     const validation = this.add.text(12, 50,
-      '✓ ПУТЬ СЛЕВА НАПРАВО · ' + this.map.validation.pathLength + ' КЛЕТОК',
+      (this.map.validation.valid ? '✓ МАРШРУТ ПРОВЕРЕН' : '⚠ ПРЕДПРОСМОТР · НУЖНА ПРОВЕРКА') +
+      ' · ' + this.map.validation.pathLength + ' КЛЕТОК',
       {fontSize:'14px',fontStyle:'bold',color:this.map.validation.valid?'#8cff9b':'#ff8989',backgroundColor:'#101827',padding:{x:7,y:5}});
-    const resourceStatus = this.add.text(12, 76, 'Только дорога · декорации и площадки отключены', {
+    const fitness = this.add.text(12, 76,
+      'FITNESS ' + Number(this.map.validation.score || 0).toFixed(1) +
+      ' · STRONG SPOTS ' + (this.map.validation.strongTowerSpotCount || 0) +
+      ' · CHECKPOINTS ' + (this.map.checkpoints?.length || 0),
+      {fontSize:'12px',color:'#e8d6a8',backgroundColor:'#101827',padding:{x:7,y:4}});
+    const resourceStatus = this.add.text(12, 100, 'Только дорога · декорации и площадки отключены', {
       fontSize: '12px', color: '#c9d8eb', backgroundColor: '#101827', padding: {x:7,y:4}
     });
-    const next = this.add.text(12, 106, 'НОВАЯ КАРТА ↻', {
+    const next = this.add.text(12, 128, 'НОВАЯ КАРТА ↻', {
       fontSize:'16px',fontStyle:'bold',color:'#fff',backgroundColor:'#7a5527',padding:{x:12,y:8}
     }).setInteractive();
     next.on('pointerdown', () => { this.seed = (this.seed + 1) >>> 0; this.drawLevel(); });
-    const copy = this.add.text(190, 106, 'КОПИРОВАТЬ SEED', {
+    const copy = this.add.text(190, 128, 'КОПИРОВАТЬ SEED', {
       fontSize:'16px',fontStyle:'bold',color:'#fff',backgroundColor:'#344a63',padding:{x:12,y:8}
     }).setInteractive();
     copy.on('pointerdown', () => {
       const url = new URL(location.href); url.searchParams.set('seed', String(this.seed));
       navigator.clipboard?.writeText(url.toString());
     });
-    this.hud.add([bg, label, validation, resourceStatus, next, copy]);
+    bg.setSize(600, 42);
+    this.hud.add([bg, label, validation, fitness, resourceStatus, next, copy]);
   }
 
   fit() {
