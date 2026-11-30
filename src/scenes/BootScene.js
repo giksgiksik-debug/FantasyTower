@@ -17,11 +17,6 @@ export default class BootScene extends Phaser.Scene {
 
   create() {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('mapgen') === '1') {
-      this.scene.start('MapGeneratorScene');
-      return;
-    }
-
     if (params.get('eraser') === '1') {
       const manifest = this.cache.json.get('eraser-runtime-manifest');
       const assets = Array.isArray(manifest?.images) ? manifest.images : [];
