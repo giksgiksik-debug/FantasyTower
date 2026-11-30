@@ -105,40 +105,66 @@ export default class MapGeneratorScene extends Phaser.Scene {
       this.root.add(g);
     }
 
-    // Use the original Eraser stone-road PNG tiles (roads_2), not Canvas-drawn road art.
-    const straightTile = this.assetGroups.road.find(asset => /road2_01\.png$/i.test(asset.path));
-    if (straightTile && this.textures.exists(straightTile.key)) {
-      const texture = this.textures.get(straightTile.key);
-      const source = texture.getSourceImage();
+    // Render the road as a continuous ribbon using the original Eraser road PNGs.
+    // Straight tile strips overlap densely along the spline; dedicated corner sprites cover bends.
+    const roadAsset = name => this.assetGroups.road.find(asset => new RegExp(name + '\\\\.png$', 'i').test(asset.path));
+    const straight = roadAsset('road2_01');
+    const horizontal = roadAsset('road2_02');
+    const curveNames = ['road2_03','road2_04','road2_05','road2_06','road2_07'];
+    const curves = curveNames.map(roadAsset).filter(Boolean);
+    const route = this.map.route;
+    const cumulative = [0];
+    for (let i = 1; i < route.length; i++) {
+      cumulative[i] = cumulative[i - 1] + Math.hypot(route[i].x - route[i - 1].x, route[i].y - route[i - 1].y);
+    }
+    const total = cumulative[cumulative.length - 1];
+    const sampleAt = distance => {
+      let i = 1;
+      while (i < cumulative.length - 1 && cumulative[i] < distance) i++;
+      const span = cumulative[i] - cumulative[i - 1] || 1;
+      const t = Phaser.Math.Clamp((distance - cumulative[i - 1]) / span, 0, 1);
+      const a = route[i - 1], b = route[i];
+      return { x: Phaser.Math.Linear(a.x, b.x, t), y: Phaser.Math.Linear(a.y, b.y, t),
+        angle: Math.atan2(b.y - a.y, b.x - a.x), index: i };
+    };
+    const validTexture = asset => asset && this.textures.exists(asset.key);
+    if (validTexture(straight)) {
       const roadWidth = 132;
-      const tileLength = 176;
-      const spacing = 132;
-      const route = this.map.route;
-      const cumulative = [0];
-      for (let i = 1; i < route.length; i++) {
-        cumulative[i] = cumulative[i - 1] + Math.hypot(route[i].x - route[i - 1].x, route[i].y - route[i - 1].y);
-      }
-      const total = cumulative[cumulative.length - 1];
-      const sampleAt = distance => {
-        let i = 1;
-        while (i < cumulative.length - 1 && cumulative[i] < distance) i++;
-        const span = cumulative[i] - cumulative[i - 1] || 1;
-        const t = Phaser.Math.Clamp((distance - cumulative[i - 1]) / span, 0, 1);
-        const a = route[i - 1], b = route[i];
-        return { x: Phaser.Math.Linear(a.x, b.x, t), y: Phaser.Math.Linear(a.y, b.y, t),
-          angle: Math.atan2(b.y - a.y, b.x - a.x) };
-      };
-      for (let d = 0; d <= total; d += spacing) {
+      const stripLength = 88;
+      const step = 34;
+      for (let d = 0; d <= total; d += step) {
         const p = sampleAt(Math.min(d, total));
-        // road2_01 is vertical in its source image; rotate its longitudinal axis to the route tangent.
-        const tile = this.add.image(p.x, p.y, straightTile.key)
-          .setDisplaySize(roadWidth, tileLength)
+        const source = this.textures.get(straight.key).getSourceImage();
+        const tile = this.add.image(p.x, p.y, straight.key)
+          .setDisplaySize(roadWidth, stripLength)
           .setRotation(p.angle - Math.PI / 2)
           .setDepth(0);
         this.root.add(tile);
       }
+
+      // Put the original corner artwork at pronounced bends. The dense overlapping strips
+      // underneath keep the road body connected; corner sprites provide the correct stone/flower edging.
+      if (curves.length) {
+        const bendStep = 7;
+        for (let i = bendStep; i < route.length - bendStep; i += 2) {
+          const before = route[i - bendStep], at = route[i], after = route[i + bendStep];
+          const a1 = Math.atan2(at.y - before.y, at.x - before.x);
+          const a2 = Math.atan2(after.y - at.y, after.x - at.x);
+          let delta = Phaser.Math.Angle.Wrap(a2 - a1);
+          if (Math.abs(delta) < 0.34) continue;
+          const asset = curves[Math.min(curves.length - 1,
+            Math.floor((Math.abs(delta) / Math.PI) * curves.length))];
+          const sprite = this.add.image(at.x, at.y, asset.key)
+            .setDisplaySize(190, 190)
+            .setRotation(a1 - Math.PI / 2 + delta * 0.5)
+            .setAlpha(0.96)
+            .setDepth(1);
+          this.root.add(sprite);
+          i += bendStep * 2;
+        }
+      }
     } else {
-      console.warn('[MapGenerator] Original roads_2/road2_01.png tile is missing; road tiles were not loaded.');
+      console.warn('[MapGenerator] Original road2_01.png is missing; cannot render textured road.');
     }
 
     // Use imported standalone vegetation images where available; keep safe procedural fallbacks.
