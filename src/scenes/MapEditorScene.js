@@ -31,7 +31,7 @@ export default class MapEditorScene extends Phaser.Scene {
     this.load.image('editor-cat-castle', '/assets/editor/cat_castle.png');
     this.load.image('editor-tower-pad', '/assets/editor/tower_pad.png');
     this.load.image('editor-tower-pad-active', '/assets/editor/tower_pad_active.png');
-    this.load.json('editor-runtime-manifest', '/assets/eraser/runtime-manifest.json');
+    this.load.json('editor-runtime-manifest', '/assets/eraser/runtime-manifest.json?v=' + Date.now());
   }
 
   create() {
@@ -100,67 +100,58 @@ export default class MapEditorScene extends Phaser.Scene {
 
   createToolbar() {
     this.toolbar = this.add.container(0, 0).setDepth(500);
-    this.toolbar.add(this.add.rectangle(0, 0, DESIGN.width, 76, 0x0b1220, 0.98).setOrigin(0));
-    this.toolbar.add(this.add.text(18, 10, 'FANTASYTOWER · РЕДАКТОР КАРТЫ', {
-      fontSize: '18px', fontStyle: 'bold', color: '#f4d28a'
+    this.toolbar.add(this.add.rectangle(0, 0, 204, 900, 0x0b1220, 0.98).setOrigin(0));
+    this.toolbar.add(this.add.text(14, 12, 'УПРАВЛЕНИЕ', {
+      fontSize: '17px', fontStyle: 'bold', color: '#f4d28a'
     }));
     this.modeButtons = {};
-    MODES.forEach(([mode, label], index) => {
-      const x = 18 + index * 142;
-      const bg = this.add.rectangle(x, 48, 132, 28, mode === this.mode ? 0x2f7657 : 0x26364c)
-        .setOrigin(0).setInteractive({ useHandCursor: true });
-      const text = this.add.text(x + 66, 62, label, { fontSize: '11px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(.5);
-      bg.on('pointerdown', () => this.setMode(mode));
-      this.toolbar.add([bg, text]);
-      this.modeButtons[mode] = bg;
-    });
-    const exportBtn = this.add.rectangle(1065, 14, 195, 48, 0x92652c).setOrigin(0).setInteractive({ useHandCursor: true });
-    const exportText = this.add.text(1162, 38, 'ЭКСПОРТ JSON ↓', { fontSize: '14px', fontStyle: 'bold', color: '#fff' }).setOrigin(.5);
-    exportBtn.on('pointerdown', () => this.exportMap());
-    this.toolbar.add([exportBtn, exportText]);
-    const undo = this.add.text(650, 22, '↶ ТОЧКА', { fontSize: '12px', color: '#ffffff', backgroundColor: '#344a63', padding: { x: 8, y: 7 } }).setInteractive({ useHandCursor: true });
-    undo.on('pointerdown', () => {
-      if (this.mode === 'route' && this.route.length) { this.route.pop(); this.redraw(); this.showStatus('Последняя точка маршрута отменена.'); }
-      else if (this.mode === 'pads' && this.towerPads.length) { this.towerPads.pop(); this.redraw(); this.showStatus('Последняя площадка удалена.'); }
-      else if (this.mode === 'objects' && this.objects.length) { this.objects.pop(); this.redraw(); this.showStatus('Последний объект удалён.'); }
-    });
-    const clear = this.add.text(750, 22, 'ОЧИСТИТЬ', { fontSize: '12px', color: '#ffffff', backgroundColor: '#633b42', padding: { x: 8, y: 7 } }).setInteractive({ useHandCursor: true });
-    clear.on('pointerdown', () => {
-      if (this.mode === 'route') this.route = [];
-      else if (this.mode === 'pads') this.towerPads = [];
-      else if (this.mode === 'objects') this.objects = [];
-      this.redraw(); this.showStatus('Текущий слой очищен.');
-    });
-    const back = this.add.text(920, 22, '← ИГРА', { fontSize: '13px', color: '#d5e2f0' }).setInteractive({ useHandCursor: true });
-    back.on('pointerdown', () => this.scene.start('GameScene'));
-    this.toolbar.add([undo, clear, back]);
-    this.createTransformControls();
-  }
-
-  createTransformControls() {
-    this.transformBar?.destroy();
-    this.transformBar = this.add.container(0, 78).setDepth(550);
-    const mobile = this.scale.width < 900;
-    const controls = [
-      ['− РАЗМЕР', () => this.transformSelected('scale', -0.1)],
-      ['+ РАЗМЕР', () => this.transformSelected('scale', 0.1)],
-      ['↶ −15°', () => this.transformSelected('rotation', -15)],
-      ['↷ +15°', () => this.transformSelected('rotation', 15)],
-      ['УДАЛИТЬ', () => this.deleteSelected()]
-    ];
-    const buttonW = mobile ? 124 : 112;
-    const buttonH = 30;
-    controls.forEach(([label, action], index) => {
-      const x = 14 + index * (buttonW + 8);
-      const bg = this.add.rectangle(x, 0, buttonW, buttonH, index === 4 ? 0x713d48 : 0x263b50)
-        .setOrigin(0).setInteractive({ useHandCursor: true });
-      const text = this.add.text(x + buttonW / 2, buttonH / 2, label, {
-        fontSize: mobile ? '11px' : '12px', color: '#ffffff', fontStyle: 'bold'
+    const makeButton = (label, y, action, color = 0x263b50, height = 44) => {
+      const bg = this.add.rectangle(12, y, 180, height, color)
+        .setOrigin(0).setStrokeStyle(1, 0x52657e).setInteractive({ useHandCursor: true });
+      const text = this.add.text(102, y + height / 2, label, {
+        fontSize: '14px', color: '#ffffff', fontStyle: 'bold', align: 'center',
+        wordWrap: { width: 166 }
       }).setOrigin(.5);
       bg.on('pointerdown', action);
-      this.transformBar.add([bg, text]);
+      this.toolbar.add([bg, text]);
+      return bg;
+    };
+    MODES.forEach(([mode, label], index) => {
+      this.modeButtons[mode] = makeButton(label, 48 + index * 52, () => this.setMode(mode),
+        mode === this.mode ? 0x2f7657 : 0x26364c);
     });
-    this.transformBar.setScale(Math.min(1, this.scale.width / 720));
+    this.toolbar.add(this.add.text(14, 270, 'ВЫБРАННЫЙ ОБЪЕКТ', {
+      fontSize: '11px', color: '#aebdd0', fontStyle: 'bold'
+    }));
+    makeButton('− УМЕНЬШИТЬ', 292, () => this.transformSelected('scale', -0.1));
+    makeButton('+ УВЕЛИЧИТЬ', 342, () => this.transformSelected('scale', 0.1));
+    makeButton('↶ ПОВОРОТ −15°', 392, () => this.transformSelected('rotation', -15));
+    makeButton('↷ ПОВОРОТ +15°', 442, () => this.transformSelected('rotation', 15));
+    makeButton('УДАЛИТЬ ОБЪЕКТ', 492, () => this.deleteSelected(), 0x713d48);
+    this.toolbar.add(this.add.text(14, 554, 'ДЕЙСТВИЯ', {
+      fontSize: '11px', color: '#aebdd0', fontStyle: 'bold'
+    }));
+    makeButton('ОТМЕНИТЬ ПОСЛЕДНЕЕ', 576, () => this.undoLast());
+    makeButton('ОЧИСТИТЬ СЛОЙ', 626, () => this.clearCurrentLayer(), 0x633b42);
+    makeButton('ЭКСПОРТ JSON', 676, () => this.exportMap(), 0x92652c);
+    makeButton('← В ИГРУ', 726, () => this.scene.start('GameScene'), 0x344a63);
+  }
+
+  undoLast() {
+    if (this.mode === 'route' && this.route.length) this.route.pop();
+    else if (this.mode === 'pads' && this.towerPads.length) this.towerPads.pop();
+    else if (this.mode === 'objects' && this.objects.length) this.objects.pop();
+    this.redraw();
+    this.showStatus('Последнее действие отменено.');
+  }
+
+  clearCurrentLayer() {
+    if (this.mode === 'route') this.route = [];
+    else if (this.mode === 'pads') this.towerPads = [];
+    else if (this.mode === 'objects') this.objects = [];
+    this.selectedObject = null;
+    this.redraw();
+    this.showStatus('Текущий слой очищен.');
   }
 
   transformSelected(kind, amount) {
@@ -170,7 +161,7 @@ export default class MapEditorScene extends Phaser.Scene {
       return;
     }
     if (kind === 'rotation') item.rotation = ((item.rotation || 0) + amount + 360) % 360;
-    if (kind === 'scale') item.scale = Phaser.Math.Clamp((item.scale || 1) + amount, 0.2, 3);
+    if (kind === 'scale') item.scale = Phaser.Math.Clamp((item.scale || 1) + amount, 0.2, 4);
     this.redraw();
     this.showStatus(kind === 'rotation'
       ? 'Поворот: ' + item.rotation + '°'
@@ -179,12 +170,12 @@ export default class MapEditorScene extends Phaser.Scene {
 
   createPalette() {
     this.palette?.destroy();
-    this.palette = this.add.container(1022, 82).setDepth(600);
+    this.palette = this.add.container(this.panelX, 78).setDepth(600);
     const mobilePalette = this.scale.width < 900;
-    const pageSize = mobilePalette ? 4 : 12;
-    this.palette.add(this.add.rectangle(0, 0, 248, mobilePalette ? 220 : 630, 0x111c2c, 0.97).setOrigin(0).setStrokeStyle(1, 0x52657e));
+    const pageSize = 8;
+    this.palette.add(this.add.rectangle(0, 0, 276, Math.max(400, this.scale.height - 94), 0x111c2c, 0.97).setOrigin(0).setStrokeStyle(1, 0x52657e));
     this.palette.add(this.add.text(12, 10, 'БИБЛИОТЕКА ОБЪЕКТОВ', { fontSize: '13px', fontStyle: 'bold', color: '#f2d28c' }));
-    this.palette.add(this.add.text(12, 31, this.assetStatus, { fontSize: '10px', color: '#aebdd0', wordWrap: { width: 220 } }));
+    this.palette.add(this.add.text(12, 31, this.assetStatus + ' · ' + this.assetEntries.length + ' файлов', { fontSize: '11px', color: '#aebdd0', wordWrap: { width: 248 } }));
     const items = [
       { key: 'editor-rat-gate', name: 'Крысиные ворота', type: 'special', role: 'ratGate' },
       { key: 'editor-cat-castle', name: 'Замок котиков', type: 'special', role: 'catCastle' },
@@ -192,7 +183,7 @@ export default class MapEditorScene extends Phaser.Scene {
       { key: 'editor-tower-pad-active', name: 'Площадка активная', type: 'padActive' }
     ];
     for (const asset of this.assetEntries) {
-      if (!this.textures.exists(asset.key)) continue;
+      // Keep failed textures visible as placeholders so missing paths are diagnosable.
       const path = asset.path.toLowerCase();
       // Keep individual terrain, road, vegetation, tower and enemy sprites
       // available to the editor. Only packed atlases/sprite sheets are hidden.
@@ -218,15 +209,15 @@ export default class MapEditorScene extends Phaser.Scene {
     const visibleItems = items.slice(this.palettePage * pageSize, (this.palettePage + 1) * pageSize);
     visibleItems.forEach((item, index) => {
       const col = index % 2, row = Math.floor(index / 2);
-      const x = 12 + col * 116, y = mobilePalette ? 58 + row * 72 : 78 + row * 94;
-      const card = this.add.rectangle(x, y, 106, mobilePalette ? 64 : 84, 0x223149).setOrigin(0).setStrokeStyle(1, 0x405775)
+      const x = 12 + col * 126, y = 62 + row * 108;
+      const card = this.add.rectangle(x, y, 116, 98, 0x223149).setOrigin(0).setStrokeStyle(1, 0x405775)
         .setInteractive({ useHandCursor: true });
       const thumb = this.textures.exists(item.key)
-        ? this.add.image(x + 53, y + (mobilePalette ? 24 : 34), item.key).setDisplaySize(78, mobilePalette ? 34 : 56)
-        : this.add.text(x + 53, y + (mobilePalette ? 23 : 34), item.type === 'pad' ? '🐾' : item.role === 'ratGate' ? '🐀' : item.role === 'catCastle' ? '🏰' : '＋',
-          { fontSize: mobilePalette ? '22px' : '30px', color: '#fff' }).setOrigin(.5);
-      const label = this.add.text(x + 53, y + (mobilePalette ? 51 : 68), item.name, {
-        fontSize: '9px', color: '#edf3fb', align: 'center', wordWrap: { width: 100 }
+        ? this.add.image(x + 58, y + 36, item.key).setDisplaySize(88, 62)
+        : this.add.text(x + 58, y + 34, item.type === 'pad' ? '🐾' : item.role === 'ratGate' ? '🐀' : item.role === 'catCastle' ? '🏰' : '＋',
+          { fontSize: '30px', color: '#fff' }).setOrigin(.5);
+      const label = this.add.text(x + 58, y + 82, item.name, {
+        fontSize: '10px', color: '#edf3fb', align: 'center', wordWrap: { width: 108 }
       }).setOrigin(.5);
       card.on('pointerdown', () => {
         this.selectedAsset = item;
@@ -236,17 +227,17 @@ export default class MapEditorScene extends Phaser.Scene {
       });
       this.palette.add([card, thumb, label]);
     });
-    const pageText = this.add.text(12, mobilePalette ? 202 : 596, (this.palettePage + 1) + ' / ' + pageCount, { fontSize: '10px', color: '#9fb1c7' });
-    const prev = this.add.text(166, mobilePalette ? 198 : 592, '‹', { fontSize: '22px', color: '#ffffff' }).setInteractive({ useHandCursor: true });
-    const next = this.add.text(208, mobilePalette ? 198 : 592, '›', { fontSize: '22px', color: '#ffffff' }).setInteractive({ useHandCursor: true });
+    const pageText = this.add.text(12, this.scale.height - 48, (this.palettePage + 1) + ' / ' + pageCount, { fontSize: '10px', color: '#9fb1c7' });
+    const prev = this.add.text(190, this.scale.height - 54, '‹', { fontSize: '32px', color: '#ffffff' }).setInteractive({ useHandCursor: true });
+    const next = this.add.text(232, this.scale.height - 54, '›', { fontSize: '22px', color: '#ffffff' }).setInteractive({ useHandCursor: true });
     prev.on('pointerdown', () => { this.palettePage = (this.palettePage - 1 + pageCount) % pageCount; this.createPalette(); });
     next.on('pointerdown', () => { this.palettePage = (this.palettePage + 1) % pageCount; this.createPalette(); });
     this.palette.add([pageText, prev, next]);
   }
 
   createHelp() {
-    this.statusText = this.add.text(18, 660, 'Маршрут: поставь первую точку у крысиных ворот, затем добавляй точки вдоль дороги.', {
-      fontSize: '12px', color: '#ffffff', backgroundColor: '#101827', padding: { x: 8, y: 6 }
+    this.statusText = this.add.text(220, 12, 'Маршрут: поставь первую точку у крысиных ворот, затем добавляй точки вдоль дороги.', {
+      fontSize: '14px', color: '#ffffff', backgroundColor: '#101827', padding: { x: 10, y: 8 }
     }).setDepth(700);
   }
 
@@ -355,7 +346,7 @@ export default class MapEditorScene extends Phaser.Scene {
   }
 
   onWheel(pointer, over, dx, dy) {
-    if (pointer.x < this.mapRect.x || pointer.x > 1010) return;
+    if (pointer.x < this.mapRect.x || pointer.x > this.mapRect.x + this.mapRect.width) return;
     this.zoomFactor = Phaser.Math.Clamp((this.zoomFactor || 1) * (dy > 0 ? .92 : 1.08), 1, 2.8);
     this.layout();
     this.showStatus('Масштаб карты: ' + Math.round(this.mapScale * 100) + '%');
@@ -415,11 +406,13 @@ export default class MapEditorScene extends Phaser.Scene {
 
   layout() {
     const { width, height } = this.scale;
-    const landscapeEditor = width >= 900;
-    this.panelX = landscapeEditor ? width - PANEL - 10 : 8;
-    this.mapRect = landscapeEditor
-      ? { x: 14, y: 92, width: Math.max(260, width - PANEL - 42), height: height - 150 }
-      : { x: 10, y: 92, width: width - 20, height: Math.max(130, height - 340) };
+    this.panelX = width - 286;
+    this.mapRect = {
+      x: 214,
+      y: 72,
+      width: Math.max(240, width - 214 - 286 - 24),
+      height: Math.max(180, height - 112)
+    };
     const fitScale = Math.min(this.mapRect.width / DESIGN.mapWidth, this.mapRect.height / DESIGN.mapHeight);
     this.mapScale = Math.max(.12, fitScale * (this.zoomFactor || 1));
     this.mapOffset = {
@@ -427,12 +420,11 @@ export default class MapEditorScene extends Phaser.Scene {
       y: Math.max(0, (this.mapRect.height - DESIGN.mapHeight * this.mapScale) / 2)
     };
     this.positionMap();
-    this.toolbar?.setScale(Math.min(1, width / DESIGN.width));
-    this.transformBar?.setPosition(8, 80);
-    this.transformBar?.setScale(Math.min(1, width / 720));
-    this.palette?.setPosition(landscapeEditor ? this.panelX : Math.max(8, (width - 248) / 2), landscapeEditor ? 118 : height - 230);
+    this.toolbar?.setPosition(0, 0);
+    this.toolbar?.setScale(Math.min(1, height / 780));
+    this.palette?.setPosition(this.panelX, 72);
     this.palette?.setScale(1);
-    this.statusText?.setPosition(12, height - 36);
+    this.statusText?.setPosition(220, 12);
   }
 
   exportMap() {
