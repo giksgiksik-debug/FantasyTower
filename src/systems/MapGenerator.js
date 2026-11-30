@@ -8,7 +8,6 @@ export const MAP_HEIGHT = GRID_ROWS * TILE_SIZE;
 export const ROAD_WIDTH = TILE_SIZE;
 
 const CHECKPOINT_COLUMNS = [0, 4, 8, 12, 13];
-const MIN_CHECKPOINT_DELTA = 3;
 const CANDIDATE_COUNT = 40;
 const MAX_SEARCH_NODES = 5000;
 const NEIGHBORS_8 = [
@@ -43,12 +42,13 @@ function canAppend(point, path, occupied) {
   // The last two path cells are exempt: they form the legal local bend.
   // All older road cells must retain at least one full grass cell as a buffer.
   const exempt = new Set(path.slice(-2).map(item => cellKey(item.col, item.row)));
+  const pathCells = new Set(path.map(item => cellKey(item.col, item.row)));
   for (const [dc, dr] of NEIGHBORS_8) {
     const nc = point.col + dc;
     const nr = point.row + dr;
     if (!inBounds(nc, nr)) continue;
     const neighborKey = cellKey(nc, nr);
-    if (occupied.has(neighborKey) && !exempt.has(neighborKey)) return false;
+    if ((occupied.has(neighborKey) || pathCells.has(neighborKey)) && !exempt.has(neighborKey)) return false;
   }
   return true;
 }
@@ -60,7 +60,6 @@ function findCheckpointSegment(start, target, path, occupied, random) {
     if (col === target.col && row === target.row) return true;
     if (++visited > MAX_SEARCH_NODES) return false;
 
-    const remaining = Math.abs(target.col - col) + Math.abs(target.row - row);
     const options = [
       { col: col + 1, row, dir: 'E' },
       { col, row: row - 1, dir: 'N' },
