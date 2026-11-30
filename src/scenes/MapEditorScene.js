@@ -230,12 +230,19 @@ export default class MapEditorScene extends Phaser.Scene {
       });
       this.palette.add([card, thumb, label]);
     });
-    const pageText = this.add.text(12, this.scale.height - 48, (this.palettePage + 1) + ' / ' + pageCount, { fontSize: '10px', color: '#9fb1c7' });
-    const prev = this.add.text(190, this.scale.height - 54, '‹', { fontSize: '32px', color: '#ffffff' }).setInteractive({ useHandCursor: true });
-    const next = this.add.text(232, this.scale.height - 54, '›', { fontSize: '22px', color: '#ffffff' }).setInteractive({ useHandCursor: true });
-    prev.on('pointerdown', () => { this.palettePage = (this.palettePage - 1 + pageCount) % pageCount; this.createPalette(); });
-    next.on('pointerdown', () => { this.palettePage = (this.palettePage + 1) % pageCount; this.createPalette(); });
-    this.palette.add([pageText, prev, next]);
+    const navY = Math.max(330, this.scale.height - 62);
+    const pageText = this.add.text(14, navY + 14, (this.palettePage + 1) + ' / ' + pageCount, {
+      fontSize: '15px', color: '#ffffff', fontStyle: 'bold'
+    });
+    const prevBg = this.add.rectangle(126, navY, 62, 46, 0x344a63).setOrigin(0).setInteractive({ useHandCursor: true });
+    const prev = this.add.text(157, navY + 23, '▲', { fontSize: '22px', color: '#ffffff' }).setOrigin(.5);
+    const nextBg = this.add.rectangle(198, navY, 62, 46, 0x344a63).setOrigin(0).setInteractive({ useHandCursor: true });
+    const next = this.add.text(229, navY + 23, '▼', { fontSize: '22px', color: '#ffffff' }).setOrigin(.5);
+    prevBg.on('pointerdown', () => this.changePalettePage(-1));
+    prev.on('pointerdown', () => this.changePalettePage(-1));
+    nextBg.on('pointerdown', () => this.changePalettePage(1));
+    next.on('pointerdown', () => this.changePalettePage(1));
+    this.palette.add([pageText, prevBg, prev, nextBg, next]);
   }
 
   createHelp() {
@@ -266,6 +273,14 @@ export default class MapEditorScene extends Phaser.Scene {
   }
 
   onPointerDown(pointer) {
+    // Touch scrolling for the right-hand asset library.
+    const paletteX = this.panelX;
+    const paletteY = 72;
+    if (pointer.x >= paletteX && pointer.x <= paletteX + 276 &&
+        pointer.y >= paletteY && pointer.y <= this.scale.height - 8) {
+      this.paletteTouchStart = { x: pointer.x, y: pointer.y };
+      return;
+    }
     if (this.input.pointer1?.isDown && this.input.pointer2?.isDown) {
       this.pinchStartDistance = Phaser.Math.Distance.Between(
         this.input.pointer1.x, this.input.pointer1.y, this.input.pointer2.x, this.input.pointer2.y
@@ -337,7 +352,25 @@ export default class MapEditorScene extends Phaser.Scene {
     this.redraw();
   }
 
-  onPointerUp() { this.dragging = false; this.pinchStartDistance = null; }
+  onPointerUp(pointer) {
+    this.dragging = false;
+    this.pinchStartDistance = null;
+    if (this.paletteTouchStart) {
+      const deltaY = pointer.y - this.paletteTouchStart.y;
+      const deltaX = pointer.x - this.paletteTouchStart.x;
+      if (Math.abs(deltaY) > 24 || Math.abs(deltaX) > 36) {
+        this.changePalettePage(deltaY < 0 || deltaX < 0 ? 1 : -1);
+      }
+      this.paletteTouchStart = null;
+    }
+  }
+
+  changePalettePage(direction) {
+    const pageSize = 8;
+    const pageCount = Math.max(1, Math.ceil((this.paletteItems?.length || 0) / pageSize));
+    this.palettePage = Phaser.Math.Clamp(this.palettePage + direction, 0, pageCount - 1);
+    this.createPalette();
+  }
 
   deleteSelected() {
     if (!this.selectedObject) return;
@@ -349,6 +382,10 @@ export default class MapEditorScene extends Phaser.Scene {
   }
 
   onWheel(pointer, over, dx, dy) {
+    if (pointer.x >= this.panelX && pointer.x <= this.panelX + 276) {
+      this.changePalettePage(dy > 0 ? 1 : -1);
+      return;
+    }
     if (pointer.x < this.mapRect.x || pointer.x > this.mapRect.x + this.mapRect.width) return;
     this.zoomFactor = Phaser.Math.Clamp((this.zoomFactor || 1) * (dy > 0 ? .92 : 1.08), 1, 2.8);
     this.layout();
