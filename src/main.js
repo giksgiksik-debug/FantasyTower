@@ -80,7 +80,11 @@ if (new URLSearchParams(window.location.search).get('eraser') === '1') {
       width: 1280,
       height: 720
     },
-    scene: [BootScene, GameScene, EraserGalleryScene, MapEditorScene],
+    // Open the map editor directly when ?mapedit=1 is present.
+    // Keep GameScene registered so the editor's back button still works.
+    scene: new URLSearchParams(window.location.search).get('mapedit') === '1'
+      ? [MapEditorScene, GameScene, EraserGalleryScene]
+      : [BootScene, GameScene, EraserGalleryScene, MapEditorScene],
     render: {
       antialias: true,
       pixelArt: false,
