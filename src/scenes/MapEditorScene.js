@@ -153,8 +153,23 @@ export default class MapEditorScene extends Phaser.Scene {
     for (const asset of this.assetEntries) {
       if (!this.textures.exists(asset.key)) continue;
       const path = asset.path.toLowerCase();
-      if (/ground|roads|road|atlas|sheet/.test(path)) continue;
-      items.push({ key: asset.key, name: asset.path.split('/').pop(), type: 'decoration', path: asset.path });
+      // Keep individual terrain, road, vegetation, tower and enemy sprites
+      // available to the editor. Only packed atlases/sprite sheets are hidden.
+      if (/atlas|spritesheet|sprite_sheet|contact/.test(path)) continue;
+      const category = asset.category || (
+        path.includes('/roads/') || path.includes('/road/') ? 'road' :
+        path.includes('/ground/') ? 'ground' :
+        path.includes('/vegetation/') ? 'vegetation' :
+        path.includes('/enemies/') ? 'enemy' :
+        path.includes('/towers/') ? 'tower' : 'decoration'
+      );
+      items.push({
+        key: asset.key,
+        name: asset.path.split('/').pop(),
+        type: 'decoration',
+        category,
+        path: asset.path
+      });
     }
     this.paletteItems = items;
     const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
