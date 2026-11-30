@@ -197,7 +197,8 @@ export default class MapEditorScene extends Phaser.Scene {
   }
 
   onPointerDown(pointer) {
-    if (pointer.x > this.panelX - 8 || pointer.y < 82 || pointer.y > this.scale.height - 150) return;
+    const landscapeEditor = this.scale.width >= 900;
+    if ((landscapeEditor && pointer.x > this.panelX - 8) || pointer.y < 82 || pointer.y > this.scale.height - 150) return;
     const point = this.toMapPoint(pointer);
     if (!point) return;
     if (this.mode === 'route') {
@@ -322,12 +323,10 @@ export default class MapEditorScene extends Phaser.Scene {
       x: Math.max(0, (this.mapRect.width - DESIGN.mapWidth * this.mapScale) / 2),
       y: Math.max(0, (this.mapRect.height - DESIGN.mapHeight * this.mapScale) / 2)
     };
-    this.mapRect.x += this.mapOffset.x;
-    this.mapRect.y += this.mapOffset.y;
     this.positionMap();
     this.toolbar?.setScale(Math.min(1, width / DESIGN.width));
-    this.palette?.setPosition(this.panelX, landscapeEditor ? 82 : height - 146);
-    this.palette?.setScale(landscapeEditor ? 1 : Math.min(1, (width - 16) / 248));
+    this.palette?.setPosition(landscapeEditor ? this.panelX : Math.max(8, (width - 248) / 2), landscapeEditor ? 82 : height - 146);
+    this.palette?.setScale(1);
     this.statusText?.setPosition(12, height - 36);
   }
 
