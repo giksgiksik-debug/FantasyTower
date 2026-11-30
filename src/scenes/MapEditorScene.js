@@ -27,7 +27,6 @@ export default class MapEditorScene extends Phaser.Scene {
   }
 
   preload() {
-    this.load.image('editor-world-map', '/assets/maps/world-map.jpg');
     this.load.image('editor-rat-gate', '/assets/editor/rat_gate.png');
     this.load.image('editor-cat-castle', '/assets/editor/cat_castle.png');
     this.load.image('editor-tower-pad', '/assets/editor/tower_pad.png');
@@ -83,19 +82,15 @@ export default class MapEditorScene extends Phaser.Scene {
 
   createMapCanvas() {
     this.mapLayer = this.add.container(0, 0).setDepth(1);
-    const bg = this.add.rectangle(0, 0, DESIGN.mapWidth, DESIGN.mapHeight, 0x315238).setOrigin(0);
-    this.mapLayer.add(bg);
-    if (this.textures.exists('editor-world-map')) {
-      this.mapLayer.add(this.add.image(DESIGN.mapWidth / 2, DESIGN.mapHeight / 2, 'editor-world-map')
-        .setDisplaySize(DESIGN.mapWidth, DESIGN.mapHeight));
-    } else {
-      const grass = this.add.graphics();
-      grass.fillStyle(0x41653d, 1); grass.fillRect(0, 0, DESIGN.mapWidth, DESIGN.mapHeight);
-      grass.lineStyle(1, 0x658453, 0.35);
-      for (let x = 0; x <= DESIGN.mapWidth; x += 64) grass.lineBetween(x, 0, x, DESIGN.mapHeight);
-      for (let y = 0; y <= DESIGN.mapHeight; y += 64) grass.lineBetween(0, y, DESIGN.mapWidth, y);
-      this.mapLayer.add(grass);
-    }
+    // New clean canvas: deliberately do not load the legacy world-map.jpg.
+    const grass = this.add.graphics();
+    grass.fillStyle(0x66834d, 1);
+    grass.fillRect(0, 0, DESIGN.mapWidth, DESIGN.mapHeight);
+    // Very subtle construction grid for accurate placement; no pre-drawn roads or terrain.
+    grass.lineStyle(1, 0xb5c995, 0.12);
+    for (let x = 0; x <= DESIGN.mapWidth; x += 64) grass.lineBetween(x, 0, x, DESIGN.mapHeight);
+    for (let y = 0; y <= DESIGN.mapHeight; y += 64) grass.lineBetween(0, y, DESIGN.mapWidth, y);
+    this.mapLayer.add(grass);
     this.mapLayer.setSize(DESIGN.mapWidth, DESIGN.mapHeight);
     this.routeGraphics = this.add.graphics().setDepth(30);
     this.objectLayer = this.add.container(0, 0).setDepth(20);
@@ -228,9 +223,14 @@ export default class MapEditorScene extends Phaser.Scene {
       this.pinchStartZoom = this.zoomFactor || 1;
       return;
     }
-    const landscapeEditor = this.scale.width >= 900;
-    const paletteTop = landscapeEditor ? 82 : this.scale.height - 230;
-    if ((landscapeEditor && pointer.x > this.panelX - 8) || pointer.y < 82 || pointer.y > paletteTop) return;
+    // Accept touches only inside the actual map viewport. The old landscape
+    // check compared pointer.y > 82, which rejected every map touch.
+    const inMapViewport =
+      pointer.x >= this.mapRect.x &&
+      pointer.x <= this.mapRect.x + this.mapRect.width &&
+      pointer.y >= this.mapRect.y &&
+      pointer.y <= this.mapRect.y + this.mapRect.height;
+    if (!inMapViewport) return;
     const point = this.toMapPoint(pointer);
     if (!point) return;
     if (this.mode === 'route') {
