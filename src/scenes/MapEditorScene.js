@@ -24,6 +24,7 @@ export default class MapEditorScene extends Phaser.Scene {
     this.panelX = 1022;
     this.mapRect = { x: 18, y: 92, width: 994, height: 555 };
     this.assetStatus = 'Загрузка библиотеки…';
+    this.assetLoadErrors = 0;
   }
 
   preload() {
@@ -65,12 +66,14 @@ export default class MapEditorScene extends Phaser.Scene {
       if (!this.textures.exists(asset.key)) this.load.image(asset.key, url);
     }
     this.load.once('complete', () => {
+      const loaded = this.assetEntries.filter(asset => this.textures.exists(asset.key)).length;
       this.assetStatus = this.assetEntries.length
-        ? 'Библиотека: ' + this.assetEntries.length + ' спрайтов'
-        : 'Библиотека Eraser пока не подключена';
+        ? 'Загружено: ' + loaded + ' / ' + this.assetEntries.length + (this.assetLoadErrors ? ' · ошибок: ' + this.assetLoadErrors : '')
+        : 'Манифест пуст — импортируй пакет графики';
       this.createPalette();
     });
-    this.load.once('loaderror', file => {
+    this.load.on('loaderror', file => {
+      this.assetLoadErrors += 1;
       console.warn('[MapEditor] Asset failed:', file?.src || file?.key);
     });
     if (this.assetEntries.length) this.load.start();
@@ -175,7 +178,7 @@ export default class MapEditorScene extends Phaser.Scene {
     const pageSize = 8;
     this.palette.add(this.add.rectangle(0, 0, 276, Math.max(400, this.scale.height - 94), 0x111c2c, 0.97).setOrigin(0).setStrokeStyle(1, 0x52657e));
     this.palette.add(this.add.text(12, 10, 'БИБЛИОТЕКА ОБЪЕКТОВ', { fontSize: '13px', fontStyle: 'bold', color: '#f2d28c' }));
-    this.palette.add(this.add.text(12, 31, this.assetStatus + ' · ' + this.assetEntries.length + ' файлов', { fontSize: '11px', color: '#aebdd0', wordWrap: { width: 248 } }));
+    this.palette.add(this.add.text(12, 31, this.assetStatus + ' · файлов в манифесте: ' + this.assetEntries.length, { fontSize: '11px', color: '#aebdd0', wordWrap: { width: 248 } }));
     const items = [
       { key: 'editor-rat-gate', name: 'Крысиные ворота', type: 'special', role: 'ratGate' },
       { key: 'editor-cat-castle', name: 'Замок котиков', type: 'special', role: 'catCastle' },
