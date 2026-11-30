@@ -48,10 +48,7 @@ export default class MapGeneratorScene extends Phaser.Scene {
     };
     add(this.assetGroups.ground.find(asset => !/atlas|sheet|file_/i.test(asset.path)) || this.assetGroups.ground[0]);
     this.assetGroups.road.forEach(add);
-    this.assetGroups.vegetation
-      .filter(asset => !/atlas|sheet|file_/i.test(asset.path))
-      .slice(0, MAX_DECORATION_TEXTURES)
-      .forEach(add);
+    // Road validation mode: decorations are intentionally disabled.
 
     for (const asset of selected) {
       const url = '/assets/eraser/' + asset.path.split('/').map(encodeURIComponent).join('/');
@@ -181,11 +178,11 @@ export default class MapGeneratorScene extends Phaser.Scene {
     this.hud?.destroy();
     this.hud = this.add.container(12, 10).setDepth(4000);
     const bg = this.add.rectangle(0, 0, 520, 42, 0x101827, 0.94).setOrigin(0).setStrokeStyle(1, 0xc6a56a);
-    const label = this.add.text(12, 8, 'ROAD GENERATOR · SEED ' + this.seed + ' · ' + this.map.turns.length + ' ПОВОРОТОВ', {
+    const label = this.add.text(12, 8, 'GRID ROAD · SEED ' + this.seed + ' · ' + this.map.path.length + ' КЛЕТОК', {
       fontSize: '15px', fontStyle: 'bold', color: '#fff0c5'
     });
     const validation = this.add.text(12, 50,
-      '✓ ОРТОГОНАЛЬНЫЙ МАРШРУТ',
+      '✓ ПУТЬ СЛЕВА НАПРАВО · ' + this.map.validation.pathLength + ' КЛЕТОК',
       {fontSize:'14px',fontStyle:'bold',color:this.map.validation.valid?'#8cff9b':'#ff8989',backgroundColor:'#101827',padding:{x:7,y:5}});
     const resourceStatus = this.add.text(12, 76, 'Только дорога · декорации и площадки отключены', {
       fontSize: '12px', color: '#c9d8eb', backgroundColor: '#101827', padding: {x:7,y:4}
