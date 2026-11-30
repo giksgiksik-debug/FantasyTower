@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { generateMap, MAP_WIDTH, MAP_HEIGHT } from '../systems/MapGenerator.js';
 
 const MANIFEST_URL = '/assets/eraser/runtime-manifest.json';
-const MAX_DECORATION_TEXTURES = 18;
+const ROAD_SCALE = 0.5;
 
 export default class MapGeneratorScene extends Phaser.Scene {
   constructor() {
@@ -105,119 +105,60 @@ export default class MapGeneratorScene extends Phaser.Scene {
       this.root.add(g);
     }
 
-    // Render the road as a continuous ribbon using the original Eraser road PNGs.
-    // Straight tile strips overlap densely along the spline; dedicated corner sprites cover bends.
-    const roadAsset = name => this.assetGroups.road.find(asset => asset.path.toLowerCase().endsWith('/' + name.toLowerCase() + '.png'));
-    const straight = roadAsset('road2_01');
-    const curveNames = ['road2_03','road2_04','road2_05','road2_06','road2_07'];
-    const curves = curveNames.map(roadAsset).filter(Boolean);
-    const route = this.map.route;
-    const cumulative = [0];
-    for (let i = 1; i < route.length; i++) {
-      cumulative[i] = cumulative[i - 1] + Math.hypot(route[i].x - route[i - 1].x, route[i].y - route[i - 1].y);
-    }
-    const total = cumulative[cumulative.length - 1];
-    const sampleAt = distance => {
-      let i = 1;
-      while (i < cumulative.length - 1 && cumulative[i] < distance) i++;
-      const span = cumulative[i] - cumulative[i - 1] || 1;
-      const t = Phaser.Math.Clamp((distance - cumulative[i - 1]) / span, 0, 1);
-      const a = route[i - 1], b = route[i];
-      return { x: Phaser.Math.Linear(a.x, b.x, t), y: Phaser.Math.Linear(a.y, b.y, t),
-        angle: Math.atan2(b.y - a.y, b.x - a.x), index: i };
-    };
-    const validTexture = asset => asset && this.textures.exists(asset.key);
-    if (validTexture(straight)) {
-      const roadWidth = 132;
-      const stripLength = 88;
-      const step = 34;
-      for (let d = 0; d <= total; d += step) {
-        const p = sampleAt(Math.min(d, total));
-        const tile = this.add.image(p.x, p.y, straight.key)
-          .setDisplaySize(roadWidth, stripLength)
-          .setRotation(p.angle - Math.PI / 2)
-          .setDepth(0);
-        this.root.add(tile);
-      }
-
-      // Put the original corner artwork at pronounced bends. The dense overlapping strips
-      // underneath keep the road body connected; corner sprites provide the correct stone/flower edging.
-      if (curves.length) {
-        const bendStep = 7;
-        for (let i = bendStep; i < route.length - bendStep; i += 2) {
-          const before = route[i - bendStep], at = route[i], after = route[i + bendStep];
-          const a1 = Math.atan2(at.y - before.y, at.x - before.x);
-          const a2 = Math.atan2(after.y - at.y, after.x - at.x);
-          let delta = Phaser.Math.Angle.Wrap(a2 - a1);
-          if (Math.abs(delta) < 0.34) continue;
-          const asset = curves[Math.min(curves.length - 1,
-            Math.floor((Math.abs(delta) / Math.PI) * curves.length))];
-          const sprite = this.add.image(at.x, at.y, asset.key)
-            .setDisplaySize(190, 190)
-            .setRotation(a1 - Math.PI / 2 + delta * 0.5)
-            .setAlpha(0.96)
-            .setDepth(1);
-          this.root.add(sprite);
-          i += bendStep * 2;
-        }
-      }
-    } else {
-      console.warn('[MapGenerator] Original road2_01.png is missing; cannot render textured road.');
-    }
-
-    // Use imported standalone vegetation images where available; keep safe procedural fallbacks.
-    const vegetation = this.assetGroups.vegetation.filter(asset => {
-      if (!this.textures.exists(asset.key)) return false;
+    // Road-only preview: build the route from the supplied orthogonal road pieces.
+    const roadAsset = name => this.assetGroups.road.find(asset =>
+      asset.path.toLowerCase().endsWith('/' + name.toLowerCase() + '.png'));
+    const vertical = roadAsset('road2_01');
+    const horizontal = roadAsset('road2_02');
+    const cornerAssets = ['road2_03','road2_04','road2_05','road2_06'].map(roadAsset);
+    const textureReady = asset => asset && this.textures.exists(asset.key);
+    const addNativeTile = (asset, x, y, rotation = 0) => {
+      if (!textureReady(asset)) return;
       const source = this.textures.get(asset.key).getSourceImage();
-      return source.width <= 320 && source.height <= 320 &&
-        source.width >= 24 && source.height >= 24;
-    });
-    for (const item of this.map.decorations) {
-      const asset = vegetation.length ? vegetation[Math.floor(this.randomAt(item.x, item.y) * vegetation.length)] : null;
-      if (asset) {
-        const source = this.textures.get(asset.key).getSourceImage();
-        // Do not place sprite sheets as single objects.
-        if (source.width <= 320 && source.height <= 320 && source.width / source.height < 2.4) {
-          const sprite = this.add.image(item.x, item.y, asset.key)
-            .setScale((item.scale * 0.48) / Math.max(source.width, source.height) * 128)
-            .setDepth(item.y);
-          this.root.add(sprite);
-          continue;
-        }
+      this.root.add(this.add.image(x, y, asset.key)
+        .setDisplaySize(source.width * ROAD_SCALE, source.height * ROAD_SCALE)
+        .setRotation(rotation)
+        .setDepth(0));
+    };
+
+    const controls = this.map.controls;
+    // Draw straight runs with the matching orientation-specific PNG.
+    for (let i = 0; i < controls.length - 1; i++) {
+      const a = controls[i], b = controls[i + 1];
+      const horizontalRun = a.y === b.y;
+      const asset = horizontalRun ? horizontal : vertical;
+      if (!textureReady(asset)) continue;
+      const source = this.textures.get(asset.key).getSourceImage();
+      const displayWidth = source.width * ROAD_SCALE;
+      const displayHeight = source.height * ROAD_SCALE;
+      const tileLength = horizontalRun ? displayWidth : displayHeight;
+      const step = Math.max(36, tileLength * 0.68);
+      const length = Math.abs(horizontalRun ? b.x - a.x : b.y - a.y);
+      const direction = horizontalRun ? Math.sign(b.x - a.x) : Math.sign(b.y - a.y);
+      for (let d = 0; d <= length; d += step) {
+        const x = horizontalRun ? a.x + direction * Math.min(d, length) : a.x;
+        const y = horizontalRun ? a.y : a.y + direction * Math.min(d, length);
+        addNativeTile(asset, x, y, horizontalRun ? 0 : 0);
       }
-      const deco = this.add.graphics();
-      if (item.type === 'tree') {
-        deco.fillStyle(0x172f20, 0.4); deco.fillEllipse(3, 10, 35 * item.scale, 15 * item.scale);
-        deco.fillStyle(0x60452d); deco.fillRoundedRect(-4 * item.scale, -3 * item.scale, 8 * item.scale, 24 * item.scale, 3);
-        deco.fillStyle(0x1d482b); deco.fillCircle(0, -9 * item.scale, 17 * item.scale);
-        deco.fillStyle(0x39733a); deco.fillCircle(-6 * item.scale, -13 * item.scale, 12 * item.scale);
-        deco.fillStyle(0x568b43); deco.fillCircle(5 * item.scale, -17 * item.scale, 8 * item.scale);
-      } else if (item.type === 'bush') {
-        deco.fillStyle(0x286238); deco.fillCircle(-5 * item.scale, 0, 8 * item.scale);
-        deco.fillCircle(5 * item.scale, -2, 9 * item.scale); deco.fillCircle(0, -7 * item.scale, 8 * item.scale);
-        deco.fillStyle(0x69a94a); deco.fillCircle(-3 * item.scale, -4, 4 * item.scale); deco.fillCircle(7 * item.scale, -5, 3 * item.scale);
-      } else {
-        deco.fillStyle(0x26352d, 0.3); deco.fillEllipse(2, 5, 22 * item.scale, 10 * item.scale);
-        deco.fillStyle(0x777d70);
-        deco.fillPoints([{x:-10*item.scale,y:2},{x:-6*item.scale,y:-8},{x:4*item.scale,y:-11},{x:12*item.scale,y:-1},{x:8*item.scale,y:6}], true);
-        deco.fillStyle(0xa4a899, 0.7); deco.fillCircle(-3 * item.scale, -6 * item.scale, 3 * item.scale);
-      }
-      deco.setPosition(item.x, item.y).setDepth(item.y);
-      this.root.add(deco);
     }
 
-    this.map.pads.forEach((point, index) => {
-      const pad = this.add.graphics();
-      pad.fillStyle(0x202a28, 0.45); pad.fillEllipse(3, 7, 92, 48);
-      pad.fillStyle(0x806b4b); pad.fillEllipse(0, 0, 88, 44);
-      pad.lineStyle(4, 0xc9b78d, 1); pad.strokeEllipse(0, 0, 88, 44);
-      pad.lineStyle(2, 0x594a35, 1); pad.strokeEllipse(0, 0, 76, 34);
-      pad.setPosition(point.x, point.y).setDepth(point.y + 2);
-      this.root.add(pad);
-      const label = this.add.text(point.x, point.y - 8, String(index + 1), {
-        fontSize: '15px', fontStyle: 'bold', color: '#fff2c7', stroke: '#493c29', strokeThickness: 3
-      }).setOrigin(0.5).setDepth(point.y + 3);
-      this.root.add(label);
+    // Each 90-degree turn uses one of the original corner PNGs, rotated as a whole.
+    // Corner sprites are not stretched or combined with arbitrary spline overlays.
+    const cornerRotation = (incoming, outgoing) => {
+      if (incoming.x === 1 && outgoing.y === 1) return 0;
+      if (incoming.y === 1 && outgoing.x === -1) return Math.PI / 2;
+      if (incoming.x === -1 && outgoing.y === -1) return Math.PI;
+      if (incoming.y === -1 && outgoing.x === 1) return -Math.PI / 2;
+      if (incoming.x === 1 && outgoing.y === -1) return Math.PI / 2;
+      if (incoming.y === -1 && outgoing.x === -1) return Math.PI;
+      if (incoming.x === -1 && outgoing.y === 1) return -Math.PI / 2;
+      if (incoming.y === 1 && outgoing.x === 1) return 0;
+      return 0;
+    };
+    this.map.turns.forEach((turn, index) => {
+      const asset = cornerAssets[index % cornerAssets.length];
+      if (!textureReady(asset)) return;
+      addNativeTile(asset, turn.x, turn.y, cornerRotation(turn.inDirection, turn.outDirection));
     });
 
     const entrance = this.add.text(18, this.map.route[0].y - 44, 'ВХОД', {
@@ -240,13 +181,13 @@ export default class MapGeneratorScene extends Phaser.Scene {
     this.hud?.destroy();
     this.hud = this.add.container(12, 10).setDepth(4000);
     const bg = this.add.rectangle(0, 0, 520, 42, 0x101827, 0.94).setOrigin(0).setStrokeStyle(1, 0xc6a56a);
-    const label = this.add.text(12, 8, 'MAP GENERATOR · SEED ' + this.seed + ' · ' + this.map.pads.length + '/7 ПЛОЩАДОК', {
+    const label = this.add.text(12, 8, 'ROAD GENERATOR · SEED ' + this.seed + ' · ' + this.map.turns.length + ' ПОВОРОТОВ', {
       fontSize: '15px', fontStyle: 'bold', color: '#fff0c5'
     });
     const validation = this.add.text(12, 50,
-      this.map.validation.valid ? '✓ МАРШРУТ ПРОВЕРЕН' : '⚠ ' + this.map.validation.errors.join(' · '),
+      '✓ ОРТОГОНАЛЬНЫЙ МАРШРУТ',
       {fontSize:'14px',fontStyle:'bold',color:this.map.validation.valid?'#8cff9b':'#ff8989',backgroundColor:'#101827',padding:{x:7,y:5}});
-    const resourceStatus = this.add.text(12, 76, this.assetStatus, {
+    const resourceStatus = this.add.text(12, 76, 'Только дорога · декорации и площадки отключены', {
       fontSize: '12px', color: '#c9d8eb', backgroundColor: '#101827', padding: {x:7,y:4}
     });
     const next = this.add.text(12, 106, 'НОВАЯ КАРТА ↻', {
