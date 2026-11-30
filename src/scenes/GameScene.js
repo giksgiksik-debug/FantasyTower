@@ -169,6 +169,12 @@ export default class GameScene extends Phaser.Scene {
     pauseButton.on('pointerdown', () => this.togglePause(pauseButton));
     this.uiLayer.add(pauseButton);
     this.uiLayer.add(addSprite(this, 'sprite_29', 945, 32, { scale: 0.42, depth: 1801 }));
+    const editorButton = this.add.text(1030, 20, 'РЕДАКТОР КАРТЫ', {
+      fontSize: '13px', fontFamily: 'Arial', fontStyle: 'bold',
+      color: '#f6d78f', backgroundColor: '#26364c', padding: { x: 10, y: 8 }
+    }).setDepth(1802).setInteractive({ useHandCursor: true });
+    editorButton.on('pointerdown', () => this.scene.start('MapEditorScene'));
+    this.uiLayer.add(editorButton);
     this.updateHud();
   }
 
