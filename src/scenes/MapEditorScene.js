@@ -134,6 +134,47 @@ export default class MapEditorScene extends Phaser.Scene {
     const back = this.add.text(920, 22, '← ИГРА', { fontSize: '13px', color: '#d5e2f0' }).setInteractive({ useHandCursor: true });
     back.on('pointerdown', () => this.scene.start('GameScene'));
     this.toolbar.add([undo, clear, back]);
+    this.createTransformControls();
+  }
+
+  createTransformControls() {
+    this.transformBar?.destroy();
+    this.transformBar = this.add.container(0, 78).setDepth(550);
+    const mobile = this.scale.width < 900;
+    const controls = [
+      ['− РАЗМЕР', () => this.transformSelected('scale', -0.1)],
+      ['+ РАЗМЕР', () => this.transformSelected('scale', 0.1)],
+      ['↶ −15°', () => this.transformSelected('rotation', -15)],
+      ['↷ +15°', () => this.transformSelected('rotation', 15)],
+      ['УДАЛИТЬ', () => this.deleteSelected()]
+    ];
+    const buttonW = mobile ? 124 : 112;
+    const buttonH = 30;
+    controls.forEach(([label, action], index) => {
+      const x = 14 + index * (buttonW + 8);
+      const bg = this.add.rectangle(x, 0, buttonW, buttonH, index === 4 ? 0x713d48 : 0x263b50)
+        .setOrigin(0).setInteractive({ useHandCursor: true });
+      const text = this.add.text(x + buttonW / 2, buttonH / 2, label, {
+        fontSize: mobile ? '11px' : '12px', color: '#ffffff', fontStyle: 'bold'
+      }).setOrigin(.5);
+      bg.on('pointerdown', action);
+      this.transformBar.add([bg, text]);
+    });
+    this.transformBar.setScale(Math.min(1, this.scale.width / 720));
+  }
+
+  transformSelected(kind, amount) {
+    const item = this.selectedObject;
+    if (!item) {
+      this.showStatus('Сначала выбери объект в режиме «ВЫБОР».');
+      return;
+    }
+    if (kind === 'rotation') item.rotation = ((item.rotation || 0) + amount + 360) % 360;
+    if (kind === 'scale') item.scale = Phaser.Math.Clamp((item.scale || 1) + amount, 0.2, 3);
+    this.redraw();
+    this.showStatus(kind === 'rotation'
+      ? 'Поворот: ' + item.rotation + '°'
+      : 'Размер: ' + Math.round(item.scale * 100) + '%');
   }
 
   createPalette() {
@@ -336,14 +377,21 @@ export default class MapEditorScene extends Phaser.Scene {
         this.markerLayer.add(this.add.text(p.x + 12, p.y - 20, String(i + 1), { fontSize: '14px', fontStyle: 'bold', color: '#ffffff' }));
       });
     }
+    // Route endpoints are deliberately small markers. Large gate/castle
+    // artwork is placed manually from the asset palette, never auto-stamped
+    // over the route where it can hide the map.
     if (this.route.length) {
       const start = this.route[0];
       const end = this.route[this.route.length - 1];
-      if (this.textures.exists('editor-rat-gate')) this.markerLayer.add(this.add.image(start.x, start.y - 38, 'editor-rat-gate').setDisplaySize(104, 104));
-      else this.markerLayer.add(this.add.text(start.x, start.y - 42, 'RAT GATE', { fontSize: '15px', color: '#ffffff', backgroundColor: '#572d35', padding: { x: 5, y: 3 } }).setOrigin(.5));
+      this.markerLayer.add(this.add.text(start.x + 12, start.y - 20, 'СТАРТ', {
+        fontSize: '12px', fontStyle: 'bold', color: '#ffffff',
+        backgroundColor: '#17658a', padding: { x: 5, y: 3 }
+      }));
       if (this.route.length > 1) {
-        if (this.textures.exists('editor-cat-castle')) this.markerLayer.add(this.add.image(end.x, end.y - 42, 'editor-cat-castle').setDisplaySize(112, 112));
-        else this.markerLayer.add(this.add.text(end.x, end.y - 42, 'CAT CASTLE', { fontSize: '15px', color: '#ffffff', backgroundColor: '#244a78', padding: { x: 5, y: 3 } }).setOrigin(.5));
+        this.markerLayer.add(this.add.text(end.x + 12, end.y - 20, 'ФИНИШ', {
+          fontSize: '12px', fontStyle: 'bold', color: '#ffffff',
+          backgroundColor: '#8a3434', padding: { x: 5, y: 3 }
+        }));
       }
     }
     this.towerPads.forEach((pad, i) => {
@@ -380,7 +428,9 @@ export default class MapEditorScene extends Phaser.Scene {
     };
     this.positionMap();
     this.toolbar?.setScale(Math.min(1, width / DESIGN.width));
-    this.palette?.setPosition(landscapeEditor ? this.panelX : Math.max(8, (width - 248) / 2), landscapeEditor ? 82 : height - 230);
+    this.transformBar?.setPosition(8, 80);
+    this.transformBar?.setScale(Math.min(1, width / 720));
+    this.palette?.setPosition(landscapeEditor ? this.panelX : Math.max(8, (width - 248) / 2), landscapeEditor ? 118 : height - 230);
     this.palette?.setScale(1);
     this.statusText?.setPosition(12, height - 36);
   }
