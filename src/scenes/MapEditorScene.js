@@ -76,7 +76,7 @@ export default class MapEditorScene extends Phaser.Scene {
     });
     if (this.assetEntries.length) this.load.start();
     else {
-      this.assetStatus = 'Нет runtime-manifest.json — пока доступны основные объекты';
+      this.assetStatus = 'Eraser не импортирован — доступны основные объекты';
       this.createPalette();
     }
   }
