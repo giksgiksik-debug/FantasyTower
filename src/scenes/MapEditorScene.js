@@ -42,6 +42,7 @@ export default class MapEditorScene extends Phaser.Scene {
     this.createToolbar();
     this.createPalette();
     this.createHelp();
+    this.input.addPointer(1);
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
     this.input.on('pointerup', this.onPointerUp, this);
@@ -220,6 +221,13 @@ export default class MapEditorScene extends Phaser.Scene {
   }
 
   onPointerDown(pointer) {
+    if (this.input.pointer1?.isDown && this.input.pointer2?.isDown) {
+      this.pinchStartDistance = Phaser.Math.Distance.Between(
+        this.input.pointer1.x, this.input.pointer1.y, this.input.pointer2.x, this.input.pointer2.y
+      );
+      this.pinchStartZoom = this.zoomFactor || 1;
+      return;
+    }
     const landscapeEditor = this.scale.width >= 900;
     const paletteTop = landscapeEditor ? 82 : this.scale.height - 230;
     if ((landscapeEditor && pointer.x > this.panelX - 8) || pointer.y < 82 || pointer.y > paletteTop) return;
@@ -264,6 +272,14 @@ export default class MapEditorScene extends Phaser.Scene {
   }
 
   onPointerMove(pointer) {
+    if (this.input.pointer1?.isDown && this.input.pointer2?.isDown && this.pinchStartDistance) {
+      const distance = Phaser.Math.Distance.Between(
+        this.input.pointer1.x, this.input.pointer1.y, this.input.pointer2.x, this.input.pointer2.y
+      );
+      this.zoomFactor = Phaser.Math.Clamp(this.pinchStartZoom * distance / this.pinchStartDistance, 1, 3);
+      this.layout();
+      return;
+    }
     if (!this.dragging || !this.selectedObject || !pointer.isDown) return;
     const point = this.toMapPoint(pointer);
     if (!point) return;
@@ -271,7 +287,7 @@ export default class MapEditorScene extends Phaser.Scene {
     this.redraw();
   }
 
-  onPointerUp() { this.dragging = false; }
+  onPointerUp() { this.dragging = false; this.pinchStartDistance = null; }
 
   deleteSelected() {
     if (!this.selectedObject) return;
