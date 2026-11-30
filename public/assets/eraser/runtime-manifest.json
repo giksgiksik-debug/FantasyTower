@@ -1,0 +1,9 @@
+{
+  "project": "FantasyTower",
+  "sourceArchive": null,
+  "generatedAt": "2026-12-01T00:00:00.000Z",
+  "sourceManifest": null,
+  "imageCount": 0,
+  "images": [],
+  "note": "Bootstrap manifest. The optional Eraser package has not been imported yet. Core editor assets are stored in public/assets/editor/."
+}
