@@ -122,9 +122,22 @@ export default class MapEditorScene extends Phaser.Scene {
     const exportText = this.add.text(1162, 38, 'ЭКСПОРТ JSON ↓', { fontSize: '14px', fontStyle: 'bold', color: '#fff' }).setOrigin(.5);
     exportBtn.on('pointerdown', () => this.exportMap());
     this.toolbar.add([exportBtn, exportText]);
+    const undo = this.add.text(650, 22, '↶ ТОЧКА', { fontSize: '12px', color: '#ffffff', backgroundColor: '#344a63', padding: { x: 8, y: 7 } }).setInteractive({ useHandCursor: true });
+    undo.on('pointerdown', () => {
+      if (this.mode === 'route' && this.route.length) { this.route.pop(); this.redraw(); this.showStatus('Последняя точка маршрута отменена.'); }
+      else if (this.mode === 'pads' && this.towerPads.length) { this.towerPads.pop(); this.redraw(); this.showStatus('Последняя площадка удалена.'); }
+      else if (this.mode === 'objects' && this.objects.length) { this.objects.pop(); this.redraw(); this.showStatus('Последний объект удалён.'); }
+    });
+    const clear = this.add.text(750, 22, 'ОЧИСТИТЬ', { fontSize: '12px', color: '#ffffff', backgroundColor: '#633b42', padding: { x: 8, y: 7 } }).setInteractive({ useHandCursor: true });
+    clear.on('pointerdown', () => {
+      if (this.mode === 'route') this.route = [];
+      else if (this.mode === 'pads') this.towerPads = [];
+      else if (this.mode === 'objects') this.objects = [];
+      this.redraw(); this.showStatus('Текущий слой очищен.');
+    });
     const back = this.add.text(920, 22, '← ИГРА', { fontSize: '13px', color: '#d5e2f0' }).setInteractive({ useHandCursor: true });
     back.on('pointerdown', () => this.scene.start('GameScene'));
-    this.toolbar.add(back);
+    this.toolbar.add([undo, clear, back]);
   }
 
   createPalette() {
