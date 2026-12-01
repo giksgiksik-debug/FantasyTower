@@ -63,7 +63,9 @@ export default class MapEditorScene extends Phaser.Scene {
     const manifest = this.cache.json.get('editor-runtime-manifest');
     const mapData = this.cache.json.get('editor-map-data');
     this.mapData = mapData || null;
-    this.route = Array.isArray(mapData?.route) ? mapData.route : [];
+    this.route = Array.isArray(mapData?.route)
+      ? mapData.route.map(point => Array.isArray(point) ? { x: point[0], y: point[1] } : point)
+      : [];
     this.towerPads = Array.isArray(mapData?.towerPads) ? mapData.towerPads : [];
     this.objects = Array.isArray(mapData?.objects) ? mapData.objects : [];
     const images = Array.isArray(manifest?.images) ? manifest.images : [];
