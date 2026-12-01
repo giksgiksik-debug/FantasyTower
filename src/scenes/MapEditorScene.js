@@ -221,8 +221,9 @@ export default class MapEditorScene extends Phaser.Scene {
       items.push({
         key: asset.key,
         name: asset.path.split('/').pop(),
-        type: 'decoration',
+        type: category === 'pad' ? 'pad' : category === 'landmark' ? 'special' : 'decoration',
         category,
+        role: asset.role || null,
         path: asset.path
       });
     }
@@ -447,12 +448,12 @@ export default class MapEditorScene extends Phaser.Scene {
     }
     this.towerPads.forEach((pad, i) => {
       const key = this.textures.exists(pad.asset) ? pad.asset : 'editor-tower-pad';
-      if (this.textures.exists(key)) this.objectLayer.add(this.add.image(pad.x, pad.y, key).setDisplaySize(78 * pad.scale, 78 * pad.scale).setAngle(pad.rotation || 0));
+      if (this.textures.exists(key)) this.objectLayer.add(this.add.image(pad.x, pad.y, key).setScale(pad.scale || 1).setAngle(pad.rotation || 0));
       else this.objectLayer.add(this.add.circle(pad.x, pad.y, 30, 0x9ca8b5).setStrokeStyle(4, 0xe6d9b7));
       this.objectLayer.add(this.add.text(pad.x, pad.y + 37, 'P' + (i + 1), { fontSize: '12px', color: '#ffffff', backgroundColor: '#172333' }).setOrigin(.5));
     });
     this.objects.forEach(item => {
-      if (this.textures.exists(item.asset)) this.objectLayer.add(this.add.image(item.x, item.y, item.asset).setDisplaySize(110 * item.scale, 110 * item.scale).setAngle(item.rotation || 0));
+      if (this.textures.exists(item.asset)) this.objectLayer.add(this.add.image(item.x, item.y, item.asset).setScale(item.scale || 1).setAngle(item.rotation || 0));
       else this.objectLayer.add(this.add.circle(item.x, item.y, 28, 0xd7ad58).setStrokeStyle(2, 0xffffff));
     });
     if (this.selectedObject) this.markerLayer.add(this.add.circle(this.selectedObject.x, this.selectedObject.y, 48).setStrokeStyle(2, 0x44d7ff));
