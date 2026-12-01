@@ -1,7 +1,10 @@
 {
   "mapId": "green_valley_01",
   "displayName": "Зелёная долина",
-  "mapSize": { "width": 1280, "height": 714 },
+  "mapSize": {
+    "width": 1280,
+    "height": 720
+  },
   "endpoints": {
     "ratGate": null,
     "catCastle": null
@@ -9,5 +12,9 @@
   "route": [],
   "towerPads": [],
   "objects": [],
-  "exportVersion": 1
+  "exportVersion": 1,
+  "background": {
+    "src": "/assets/maps/background(1).webp",
+    "locked": true
+  }
 }
