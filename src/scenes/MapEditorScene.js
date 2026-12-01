@@ -32,7 +32,7 @@ export default class MapEditorScene extends Phaser.Scene {
     this.load.image('editor-cat-castle', '/assets/editor/cat_castle.png');
     this.load.image('editor-tower-pad', '/assets/editor/tower_pad.png');
     this.load.image('editor-tower-pad-active', '/assets/editor/tower_pad_active.png');
-    this.load.image('editor-map-background', '/assets/maps/green_valley_01/background.webp');
+    this.load.image('editor-map-background', '/assets/maps/background(1).webp');
     this.load.json('editor-runtime-manifest', '/assets/eraser/runtime-manifest.json?v=' + Date.now());
   }
 
@@ -482,7 +482,7 @@ export default class MapEditorScene extends Phaser.Scene {
     const data = {
       mapId: 'green_valley_01',
       mapSize: { width: DESIGN.mapWidth, height: DESIGN.mapHeight },
-      background: { src: '/assets/maps/green_valley_01/background.webp', locked: true },
+      background: { src: '/assets/maps/background(1).webp', locked: true },
       route: this.route,
       towerPads: this.towerPads,
       objects: this.objects,
