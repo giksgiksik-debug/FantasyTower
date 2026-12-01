@@ -32,7 +32,8 @@ export default class MapEditorScene extends Phaser.Scene {
     this.load.image('editor-cat-castle', '/assets/editor/cat_castle.png');
     this.load.image('editor-tower-pad', '/assets/editor/tower_pad.png');
     this.load.image('editor-tower-pad-active', '/assets/editor/tower_pad_active.png');
-    this.load.image('editor-map-background', '/assets/maps/background(1).webp');
+    this.load.image('editor-map-background', '/assets/maps/green_valley_01/background.webp');
+    this.load.json('editor-map-data', '/assets/maps/green_valley_01/green_valley_01.json?v=' + Date.now());
     this.load.json('editor-runtime-manifest', '/assets/eraser/runtime-manifest.json?v=' + Date.now());
   }
 
@@ -60,10 +61,17 @@ export default class MapEditorScene extends Phaser.Scene {
 
   loadManifestAssets() {
     const manifest = this.cache.json.get('editor-runtime-manifest');
+    const mapData = this.cache.json.get('editor-map-data');
+    this.mapData = mapData || null;
+    this.route = Array.isArray(mapData?.route) ? mapData.route : [];
+    this.towerPads = Array.isArray(mapData?.towerPads) ? mapData.towerPads : [];
+    this.objects = Array.isArray(mapData?.objects) ? mapData.objects : [];
     const images = Array.isArray(manifest?.images) ? manifest.images : [];
-    this.assetEntries = images.filter(item => item?.key && item?.path);
+    const mapImages = Array.isArray(mapData?.assetCatalog) ? mapData.assetCatalog.map(item => ({ ...item, source: 'map' })) : [];
+    this.assetEntries = [...images, ...mapImages].filter(item => item?.key && item?.path);
     for (const asset of this.assetEntries) {
-      const url = '/assets/eraser/' + asset.path.split('/').map(encodeURIComponent).join('/');
+      const root = asset.source === 'map' ? '/assets/maps/green_valley_01/' : '/assets/eraser/';
+      const url = root + asset.path.split('/').map(encodeURIComponent).join('/');
       if (!this.textures.exists(asset.key)) this.load.image(asset.key, url);
     }
     this.load.once('complete', () => {
@@ -72,6 +80,7 @@ export default class MapEditorScene extends Phaser.Scene {
         ? 'Загружено: ' + loaded + ' / ' + this.assetEntries.length + (this.assetLoadErrors ? ' · ошибок: ' + this.assetLoadErrors : '')
         : 'Манифест пуст — импортируй пакет графики';
       this.createPalette();
+      this.redraw();
     });
     this.load.on('loaderror', file => {
       this.assetLoadErrors += 1;
