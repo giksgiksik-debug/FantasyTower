@@ -32,6 +32,7 @@ export default class MapEditorScene extends Phaser.Scene {
     this.load.image('editor-cat-castle', '/assets/editor/cat_castle.png');
     this.load.image('editor-tower-pad', '/assets/editor/tower_pad.png');
     this.load.image('editor-tower-pad-active', '/assets/editor/tower_pad_active.png');
+    this.load.image('editor-map-background', '/assets/maps/green_valley_01/background.webp');
     this.load.json('editor-runtime-manifest', '/assets/eraser/runtime-manifest.json?v=' + Date.now());
   }
 
@@ -85,11 +86,21 @@ export default class MapEditorScene extends Phaser.Scene {
 
   createMapCanvas() {
     this.mapLayer = this.add.container(0, 0).setDepth(1);
-    // New clean canvas: deliberately do not load the legacy world-map.jpg.
+    // User-provided map artwork is a locked background layer. All editable
+    // routes, pads and placed sprites remain separate layers above it.
+    if (this.textures.exists('editor-map-background')) {
+      const background = this.add.image(0, 0, 'editor-map-background')
+        .setOrigin(0, 0)
+        .setDisplaySize(DESIGN.mapWidth, DESIGN.mapHeight);
+      this.mapLayer.add(background);
+    } else {
+      const fallback = this.add.graphics();
+      fallback.fillStyle(0x66834d, 1);
+      fallback.fillRect(0, 0, DESIGN.mapWidth, DESIGN.mapHeight);
+      this.mapLayer.add(fallback);
+    }
     const grass = this.add.graphics();
-    grass.fillStyle(0x66834d, 1);
-    grass.fillRect(0, 0, DESIGN.mapWidth, DESIGN.mapHeight);
-    // Very subtle construction grid for accurate placement; no pre-drawn roads or terrain.
+    // Very subtle construction grid for accurate placement over the artwork.
     grass.lineStyle(1, 0xb5c995, 0.12);
     for (let x = 0; x <= DESIGN.mapWidth; x += 64) grass.lineBetween(x, 0, x, DESIGN.mapHeight);
     for (let y = 0; y <= DESIGN.mapHeight; y += 64) grass.lineBetween(0, y, DESIGN.mapWidth, y);
@@ -471,6 +482,7 @@ export default class MapEditorScene extends Phaser.Scene {
     const data = {
       mapId: 'green_valley_01',
       mapSize: { width: DESIGN.mapWidth, height: DESIGN.mapHeight },
+      background: { src: '/assets/maps/green_valley_01/background.webp', locked: true },
       route: this.route,
       towerPads: this.towerPads,
       objects: this.objects,
