@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import BootScene from './scenes/BootScene.js';
 import GameScene from './scenes/GameScene.js';
 import EraserGalleryScene from './scenes/EraserGalleryScene.js';
-import MapEditorScene from './scenes/MapEditorScene.js';
 import './style.css';
 
 async function startEraserGallery() {
@@ -82,9 +81,7 @@ if (new URLSearchParams(window.location.search).get('eraser') === '1') {
     },
     // Open the map editor directly when ?mapedit=1 is present.
     // Keep GameScene registered so the editor's back button still works.
-    scene: new URLSearchParams(window.location.search).get('mapedit') === '1'
-      ? [MapEditorScene, GameScene, EraserGalleryScene]
-      : [BootScene, GameScene, EraserGalleryScene, MapEditorScene],
+    scene: [BootScene, GameScene, EraserGalleryScene],
     render: {
       antialias: true,
       pixelArt: false,

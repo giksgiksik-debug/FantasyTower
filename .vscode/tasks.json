@@ -1,0 +1,12 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Обновить FantasyTower и запустить Vite",
+      "type": "shell",
+      "command": "git pull --ff-only origin integration/eraser-assets && npm install --no-package-lock && npm run dev",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": false }
+    }
+  ]
+}
