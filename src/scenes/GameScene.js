@@ -220,20 +220,33 @@ export default class GameScene extends Phaser.Scene {
 
   createTowerPads() {
     this.mapConfig.towerPads.forEach((point, index) => {
-      const ring = this.add.ellipse(point.x, point.y + 4, 76, 44)
-        .setStrokeStyle(3, 0x55ff77, 0.9)
-        .setFillStyle(0x55ff77, 0.18)
+      // The artwork already contains inactive stone platforms. These effects
+      // are shown only when a tower is selected, marking valid build locations.
+      const glow = this.add.ellipse(point.x, point.y + 4, 112, 72)
+        .setFillStyle(0x35ff91, 0.2)
+        .setStrokeStyle(2, 0x9dffbd, 0.65)
+        .setVisible(false)
+        .setDepth(point.y - 3);
+      const ring = this.add.ellipse(point.x, point.y + 4, 78, 48)
+        .setStrokeStyle(3, 0x65ff9a, 1)
+        .setFillStyle(0x55ff77, 0.24)
         .setVisible(false)
         .setDepth(point.y - 1);
-      this.gameLayer.add(ring);
-      this.tweens.add({ targets: ring, scaleX: 1.08, scaleY: 1.08, alpha: 0.45,
-        duration: 650, yoyo: true, repeat: -1 });
+      this.gameLayer.add([glow, ring]);
+      this.tweens.add({
+        targets: glow, scaleX: 1.12, scaleY: 1.12, alpha: 0.5,
+        duration: 720, yoyo: true, repeat: -1
+      });
+      this.tweens.add({
+        targets: ring, scaleX: 1.08, scaleY: 1.08, alpha: 0.58,
+        duration: 620, yoyo: true, repeat: -1
+      });
 
       const hitZone = this.add.zone(point.x, point.y, 82, 56)
         .setInteractive({ useHandCursor: true })
         .setDepth(point.y + 2);
       this.gameLayer.add(hitZone);
-      const pad = { index, x: point.x, y: point.y, occupied: false, ring, hitZone };
+      const pad = { index, x: point.x, y: point.y, occupied: false, glow, ring, hitZone };
       hitZone.on('pointerdown', () => this.onPadClick(pad));
       this.pads.push(pad);
     });
@@ -432,8 +445,12 @@ export default class GameScene extends Phaser.Scene {
         scaleX: selected ? 1.05 : 1, scaleY: selected ? 1.05 : 1,
         duration: 120, ease: 'Quad.easeOut' });
     });
-    const showRings = Boolean(this.selectedTowerKey);
-    this.pads.forEach((pad) => pad.ring.setVisible(showRings && !pad.occupied));
+    const showActivePads = Boolean(this.selectedTowerKey);
+    this.pads.forEach((pad) => {
+      const active = showActivePads && !pad.occupied;
+      pad.glow.setVisible(active);
+      pad.ring.setVisible(active);
+    });
   }
 
   onPadClick(pad) {
@@ -448,6 +465,7 @@ export default class GameScene extends Phaser.Scene {
 
     this.gold -= cfg.cost;
     pad.occupied = true;
+    pad.glow.setVisible(false);
     pad.ring.setVisible(false);
     const sprite = this.add.sprite(pad.x, pad.y + 8, 'game-atlas', cfg.frame)
       .setOrigin(0.5, 0.85).setScale(0.1).setDepth(pad.y + 10);
