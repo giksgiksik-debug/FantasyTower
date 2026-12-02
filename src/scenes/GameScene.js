@@ -131,7 +131,7 @@ export default class GameScene extends Phaser.Scene {
     const missing = [];
     if (!this.roadPath) missing.push('маршрут дороги');
     if (!this.mapConfig.towerPads.length) missing.push('площадки башен');
-    const message = 'Карта ещё не настроена: ' + missing.join(' и ') + '\\nОткройте игру с параметром ?editor=1';
+    const message = 'Карта ещё не настроена: ' + missing.join(' и ') + '\nОткройте игру с параметром ?editor=1';
     this.uiLayer.add(this.add.text(640, 360, message, {
       fontFamily: 'Arial', fontSize: '22px', fontStyle: 'bold', color: '#ffffff',
       align: 'center', backgroundColor: '#172235', padding: { x: 16, y: 12 },
