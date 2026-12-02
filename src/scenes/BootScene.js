@@ -6,7 +6,7 @@ export default class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    this.load.image('world-map', '/assets/maps/world-map.jpg');
+    this.load.image('world-map', '/assets/maps/world-map-new.webp');
     this.load.atlas(
       'game-atlas',
       '/assets/phaser-assets/atlas.png',
