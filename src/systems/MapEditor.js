@@ -67,11 +67,13 @@ export default class MapEditor {
       color: '#ffffff', backgroundColor: '#142238', padding: { x: 10, y: 7 },
       stroke: '#000000', strokeThickness: 2
     }).setDepth(3100);
+    this.infoText.setInteractive().on('pointerdown', pointer => pointer?.event?.stopPropagation?.());
     this.scene.uiLayer.add(this.infoText);
     this.statusText = this.scene.add.text(MAP_WIDTH - 14, 64, '', {
       fontFamily: 'Arial, sans-serif', fontSize: '14px', fontStyle: 'bold',
       color: '#9dffb1', backgroundColor: '#142238', padding: { x: 8, y: 6 }
     }).setOrigin(1, 0).setDepth(3101);
+    this.statusText.setInteractive().on('pointerdown', pointer => pointer?.event?.stopPropagation?.());
     this.scene.uiLayer.add(this.statusText);
   }
 
@@ -105,7 +107,7 @@ export default class MapEditor {
 
   onPointerDown(pointer) {
     const point = this.scene.screenToWorld(pointer.x, pointer.y);
-    if (point.y < 112 || point.y > MAP_HEIGHT || point.x < 0 || point.x > MAP_WIDTH) return;
+    if (point.y < 0 || point.y > MAP_HEIGHT || point.x < 0 || point.x > MAP_WIDTH) return;
     const list = this.points;
     let nearest = -1;
     let threshold = this.mode === 'road' ? 26 : 42;
@@ -127,11 +129,11 @@ export default class MapEditor {
   onPointerMove(pointer) {
     if (!this.dragging || this.selectedIndex < 0) return;
     const point = this.scene.screenToWorld(pointer.x, pointer.y);
-    if (point.x < 0 || point.x > MAP_WIDTH || point.y < 112 || point.y > MAP_HEIGHT) return;
+    if (point.x < 0 || point.x > MAP_WIDTH || point.y < 0 || point.y > MAP_HEIGHT) return;
     const selected = this.points[this.selectedIndex];
     if (!selected) return;
     selected.x = Phaser.Math.Clamp(Math.round(point.x), 0, MAP_WIDTH);
-    selected.y = Phaser.Math.Clamp(Math.round(point.y), 112, MAP_HEIGHT);
+    selected.y = Phaser.Math.Clamp(Math.round(point.y), 0, MAP_HEIGHT);
     this.redraw();
   }
 
