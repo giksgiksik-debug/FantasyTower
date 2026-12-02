@@ -136,6 +136,10 @@ export default class MapEditor {
 
   onPointerDown(pointer) {
     const point = this.scene.screenToMap(pointer.x, pointer.y);
+    const toolbarWidth = BUTTONS.reduce((sum, button) => sum + button.width, 0) + (BUTTONS.length - 1) * 8;
+    const toolbarLeft = (MAP_WIDTH - toolbarWidth) / 2;
+    if (point.y >= TOOLBAR_Y && point.y <= TOOLBAR_Y + TOOLBAR_H &&
+      point.x >= toolbarLeft && point.x <= toolbarLeft + toolbarWidth) return;
     if (point.y < 0 || point.y > MAP_HEIGHT || point.x < 0 || point.x > MAP_WIDTH) return;
     const list = this.points;
     let nearest = -1;
