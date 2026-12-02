@@ -123,9 +123,8 @@ export default class GameScene extends Phaser.Scene {
         loop: true
       });
       this.spawnEnemy('goblin');
-    } else {
-      this.showMapSetupHint();
     }
+    if (!this.roadPath || !this.mapConfig.towerPads.length) this.showMapSetupHint();
   }
 
   showMapSetupHint() {
