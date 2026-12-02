@@ -13,6 +13,10 @@ const BUTTONS = [
   { id: 'clear', label: 'ОЧИСТИТЬ', width: 112 },
   { id: 'save', label: 'СОХРАНИТЬ', width: 126 },
   { id: 'export', label: 'ЭКСПОРТ JSON', width: 146 },
+  { id: 'zoomOut', label: '−', width: 48 },
+  { id: 'zoomIn', label: '+', width: 48 },
+  { id: 'zoomReset', label: '100%', width: 66 },
+  { id: 'clearAll', label: 'СБРОСИТЬ ВСЁ', width: 132 },
   { id: 'play', label: 'В ИГРУ', width: 104 }
 ];
 
@@ -37,7 +41,12 @@ export default class MapEditor {
     scene.input.on('pointermove', this.pointerMoveHandler);
     scene.input.on('pointerup', this.pointerUpHandler);
     scene.input.on('pointerupoutside', this.pointerUpHandler);
+    this.zoom = 1;
     this.redraw();
+    this.wheelHandler = (pointer, objects, deltaX, deltaY) => {
+      if (deltaY) this.setZoom(this.zoom + (deltaY < 0 ? 0.1 : -0.1));
+    };
+    scene.input.on('wheel', this.wheelHandler);
   }
 
   get points() { return this.mode === 'road' ? this.roadPoints : this.towerPads; }
@@ -96,6 +105,20 @@ export default class MapEditor {
       this.showStatus('Координаты сохранены');
     } else if (id === 'export') {
       this.exportJson();
+    } else if (id === 'zoomOut') {
+      this.setZoom(this.zoom - 0.1);
+    } else if (id === 'zoomIn') {
+      this.setZoom(this.zoom + 0.1);
+    } else if (id === 'zoomReset') {
+      this.setZoom(1);
+    } else if (id === 'clearAll') {
+      this.roadPoints = [];
+      this.towerPads = [];
+      this.selectedIndex = -1;
+      this.dragging = false;
+      const config = saveMapConfig({ roadPoints: [], towerPads: [] });
+      this.onSave?.(config);
+      this.showStatus('Все старые точки удалены');
     } else if (id === 'play') {
       const url = new URL(window.location.href);
       url.searchParams.delete('editor');
@@ -105,8 +128,14 @@ export default class MapEditor {
     this.redraw();
   }
 
+  setZoom(value) {
+    this.zoom = Phaser.Math.Clamp(Math.round(value * 10) / 10, 0.6, 2.5);
+    this.scene.setMapEditorZoom(this.zoom);
+    this.redraw();
+  }
+
   onPointerDown(pointer) {
-    const point = this.scene.screenToWorld(pointer.x, pointer.y);
+    const point = this.scene.screenToMap(pointer.x, pointer.y);
     if (point.y < 0 || point.y > MAP_HEIGHT || point.x < 0 || point.x > MAP_WIDTH) return;
     const list = this.points;
     let nearest = -1;
@@ -128,7 +157,7 @@ export default class MapEditor {
 
   onPointerMove(pointer) {
     if (!this.dragging || this.selectedIndex < 0) return;
-    const point = this.scene.screenToWorld(pointer.x, pointer.y);
+    const point = this.scene.screenToMap(pointer.x, pointer.y);
     if (point.x < 0 || point.x > MAP_WIDTH || point.y < 0 || point.y > MAP_HEIGHT) return;
     const selected = this.points[this.selectedIndex];
     if (!selected) return;
@@ -177,8 +206,8 @@ export default class MapEditor {
       control.label.setColor(active ? '#caffd7' : '#ffffff');
     });
     this.infoText?.setText(this.mode === 'road'
-      ? 'РЕЖИМ ДОРОГИ · касание — добавить точку · перетаскивание — переместить'
-      : 'РЕЖИМ БАШЕН · касание — добавить площадку · перетаскивание — переместить');
+      ? `ДОРОГА · касание — точка · перетаскивание — перемещение · масштаб ${Math.round(this.zoom * 100)}%`
+      : `БАШНИ · касание — площадка · перетаскивание — перемещение · масштаб ${Math.round(this.zoom * 100)}%`);
   }
 
   drawMarker(point, index, color, selected, isPad) {
@@ -200,6 +229,8 @@ export default class MapEditor {
   }
 
   destroy() {
+    this.scene.input.off('wheel', this.wheelHandler);
+    this.scene.setMapEditorZoom(1);
     this.scene.input.off('pointerdown', this.pointerDownHandler);
     this.scene.input.off('pointermove', this.pointerMoveHandler);
     this.scene.input.off('pointerup', this.pointerUpHandler);
