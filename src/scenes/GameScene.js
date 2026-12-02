@@ -711,22 +711,20 @@ export default class GameScene extends Phaser.Scene {
 
   screenToMap(x, y) {
     const point = this.worldRoot.getLocalPoint(x, y);
-    const zoom = this.mapEditorZoom || 1;
-    const offset = (1 - zoom) * 0.5;
-    return { x: (point.x - DESIGN_WIDTH * offset) / zoom,
-      y: (point.y - MAP_HEIGHT * offset) / zoom };
+    const layer = this.gameLayer;
+    const zoom = layer.scaleX || 1;
+    return { x: (point.x - layer.x) / zoom, y: (point.y - layer.y) / zoom };
   }
 
-  setMapEditorZoom(value) {
-    this.mapEditorZoom = Phaser.Math.Clamp(Number(value) || 1, 0.6, 2.5);
-    const zoom = this.mapEditorZoom;
-    const x = DESIGN_WIDTH * (1 - zoom) / 2;
-    const y = MAP_HEIGHT * (1 - zoom) / 2;
+  setMapEditorTransform(zoom, panX, panY) {
+    this.mapEditorZoom = Phaser.Math.Clamp(Number(zoom) || 1, 0.6, 3);
+    const x = Number(panX) || 0;
+    const y = Number(panY) || 0;
     [this.backgroundLayer, this.gameLayer].forEach(layer => {
-      layer.setScale(zoom);
+      layer.setScale(this.mapEditorZoom);
       layer.setPosition(x, y);
     });
-    return zoom;
+    return this.mapEditorZoom;
   }
 
   findGemAt(x, y) {
