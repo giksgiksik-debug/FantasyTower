@@ -13,12 +13,10 @@ const BUTTONS = [
   { id: 'clear', label: 'ОЧИСТИТЬ', width: 112 },
   { id: 'save', label: 'СОХРАНИТЬ', width: 126 },
   { id: 'export', label: 'ЭКСПОРТ JSON', width: 146 },
-  { id: 'zoomOut', label: '−', width: 48 },
-  { id: 'zoomIn', label: '+', width: 48 },
-  { id: 'zoomReset', label: '100%', width: 66 },
   { id: 'clearAll', label: 'СБРОСИТЬ ВСЁ', width: 132 },
   { id: 'play', label: 'В ИГРУ', width: 104 }
 ];
+const TAP_SLOP = 8;
 
 export default class MapEditor {
   constructor(scene, initialConfig, onSave) {
@@ -28,25 +26,34 @@ export default class MapEditor {
     this.roadPoints = (initialConfig.roadPoints || []).map(point => ({ ...point }));
     this.towerPads = (initialConfig.towerPads || []).map(point => ({ ...point }));
     this.selectedIndex = -1;
-    this.dragging = false;
     this.controls = [];
     this.markers = [];
+    this.zoom = 1;
+    this.panX = 0;
+    this.panY = 0;
+    this.activePointers = new Map();
+    this.gesture = null;
     this.graphics = scene.add.graphics().setDepth(2600);
     scene.gameLayer.add(this.graphics);
     this.createToolbar();
+
     this.pointerDownHandler = pointer => this.onPointerDown(pointer);
     this.pointerMoveHandler = pointer => this.onPointerMove(pointer);
-    this.pointerUpHandler = () => { this.dragging = false; };
+    this.pointerUpHandler = pointer => this.onPointerUp(pointer);
+    this.wheelHandler = (pointer, objects, deltaX, deltaY) => {
+      if (!deltaY) return;
+      const before = this.scene.screenToMap(pointer.x, pointer.y);
+      const next = Phaser.Math.Clamp(this.zoom * (deltaY < 0 ? 1.12 : 0.89), 0.6, 3);
+      this.zoomAt(next, pointer.x, pointer.y, before);
+    };
     scene.input.on('pointerdown', this.pointerDownHandler);
     scene.input.on('pointermove', this.pointerMoveHandler);
     scene.input.on('pointerup', this.pointerUpHandler);
     scene.input.on('pointerupoutside', this.pointerUpHandler);
-    this.zoom = 1;
-    this.redraw();
-    this.wheelHandler = (pointer, objects, deltaX, deltaY) => {
-      if (deltaY) this.setZoom(this.zoom + (deltaY < 0 ? 0.1 : -0.1));
-    };
     scene.input.on('wheel', this.wheelHandler);
+    // Enable extra touch pointers so two-finger pinch works on phones/tablets.
+    if (scene.input.manager.pointers.length < 3) scene.input.addPointer(2);
+    this.redraw();
   }
 
   get points() { return this.mode === 'road' ? this.roadPoints : this.towerPads; }
@@ -61,8 +68,8 @@ export default class MapEditor {
         fontFamily: 'Arial, sans-serif', fontSize: '14px', fontStyle: 'bold',
         color: '#ffffff', align: 'center'
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-      const activate = pointer => {
-        pointer?.event?.stopPropagation?.();
+      const activate = (pointer, localX, localY, event) => {
+        event?.stopPropagation?.();
         this.activate(button.id);
       };
       bg.on('pointerdown', activate);
@@ -75,15 +82,24 @@ export default class MapEditor {
       fontFamily: 'Arial, sans-serif', fontSize: '15px', fontStyle: 'bold',
       color: '#ffffff', backgroundColor: '#142238', padding: { x: 10, y: 7 },
       stroke: '#000000', strokeThickness: 2
-    }).setDepth(3100);
-    this.infoText.setInteractive().on('pointerdown', pointer => pointer?.event?.stopPropagation?.());
+    }).setDepth(3100).setInteractive();
+    this.infoText.on('pointerdown', (pointer, lx, ly, event) => event?.stopPropagation?.());
     this.scene.uiLayer.add(this.infoText);
     this.statusText = this.scene.add.text(MAP_WIDTH - 14, 64, '', {
       fontFamily: 'Arial, sans-serif', fontSize: '14px', fontStyle: 'bold',
       color: '#9dffb1', backgroundColor: '#142238', padding: { x: 8, y: 6 }
-    }).setOrigin(1, 0).setDepth(3101);
-    this.statusText.setInteractive().on('pointerdown', pointer => pointer?.event?.stopPropagation?.());
+    }).setOrigin(1, 0).setDepth(3101).setInteractive();
+    this.statusText.on('pointerdown', (pointer, lx, ly, event) => event?.stopPropagation?.());
     this.scene.uiLayer.add(this.statusText);
+  }
+
+  isUiPointer(pointer) {
+    const objects = [
+      ...this.controls.flatMap(item => [item.bg, item.label]),
+      this.infoText, this.statusText
+    ].filter(Boolean);
+    return objects.some(object => object.active && object.visible &&
+      object.getBounds().contains(pointer.x, pointer.y));
   }
 
   activate(id) {
@@ -105,17 +121,11 @@ export default class MapEditor {
       this.showStatus('Координаты сохранены');
     } else if (id === 'export') {
       this.exportJson();
-    } else if (id === 'zoomOut') {
-      this.setZoom(this.zoom - 0.1);
-    } else if (id === 'zoomIn') {
-      this.setZoom(this.zoom + 0.1);
-    } else if (id === 'zoomReset') {
-      this.setZoom(1);
     } else if (id === 'clearAll') {
       this.roadPoints = [];
       this.towerPads = [];
       this.selectedIndex = -1;
-      this.dragging = false;
+      this.gesture = null;
       const config = saveMapConfig({ roadPoints: [], towerPads: [] });
       this.onSave?.(config);
       this.showStatus('Все старые точки удалены');
@@ -128,45 +138,132 @@ export default class MapEditor {
     this.redraw();
   }
 
-  setZoom(value) {
-    this.zoom = Phaser.Math.Clamp(Math.round(value * 10) / 10, 0.6, 2.5);
-    this.scene.setMapEditorZoom(this.zoom);
-    this.redraw();
-  }
-
-  onPointerDown(pointer) {
-    const point = this.scene.screenToMap(pointer.x, pointer.y);
-    const toolbarWidth = BUTTONS.reduce((sum, button) => sum + button.width, 0) + (BUTTONS.length - 1) * 8;
-    const toolbarLeft = (MAP_WIDTH - toolbarWidth) / 2;
-    if (point.y >= TOOLBAR_Y && point.y <= TOOLBAR_Y + TOOLBAR_H &&
-      point.x >= toolbarLeft && point.x <= toolbarLeft + toolbarWidth) return;
-    if (point.y < 0 || point.y > MAP_HEIGHT || point.x < 0 || point.x > MAP_WIDTH) return;
-    const list = this.points;
+  findNearestPoint(point) {
     let nearest = -1;
-    let threshold = this.mode === 'road' ? 26 : 42;
-    list.forEach((item, index) => {
+    let threshold = this.mode === 'road' ? 28 : 44;
+    this.points.forEach((item, index) => {
       const distance = Phaser.Math.Distance.Between(point.x, point.y, item.x, item.y);
       if (distance <= threshold) { nearest = index; threshold = distance; }
     });
-    if (nearest >= 0) {
-      this.selectedIndex = nearest;
-      this.dragging = true;
-    } else {
-      list.push({ x: Math.round(point.x), y: Math.round(point.y) });
-      this.selectedIndex = list.length - 1;
-      this.dragging = true;
+    return nearest;
+  }
+
+  getActiveTouchPointers() {
+    return [...this.activePointers.values()].filter(item => item.pointer.wasTouch);
+  }
+
+  onPointerDown(pointer) {
+    if (this.isUiPointer(pointer)) return;
+    const mapPoint = this.scene.screenToMap(pointer.x, pointer.y);
+    if (mapPoint.x < 0 || mapPoint.x > MAP_WIDTH || mapPoint.y < 0 || mapPoint.y > MAP_HEIGHT) return;
+
+    this.activePointers.set(pointer.id, {
+      pointer, startX: pointer.x, startY: pointer.y,
+      lastX: pointer.x, lastY: pointer.y, startMap: mapPoint,
+      moved: false, pointIndex: this.findNearestPoint(mapPoint)
+    });
+
+    const touches = this.getActiveTouchPointers();
+    if (touches.length >= 2) {
+      const [a, b] = touches;
+      this.gesture = {
+        type: 'pinch',
+        startDistance: Phaser.Math.Distance.Between(a.pointer.x, a.pointer.y, b.pointer.x, b.pointer.y),
+        startZoom: this.zoom,
+        centerX: (a.pointer.x + b.pointer.x) / 2,
+        centerY: (a.pointer.y + b.pointer.y) / 2
+      };
+      return;
     }
-    this.redraw();
+    this.gesture = { type: 'pending', pointerId: pointer.id };
   }
 
   onPointerMove(pointer) {
-    if (!this.dragging || this.selectedIndex < 0) return;
-    const point = this.scene.screenToMap(pointer.x, pointer.y);
-    if (point.x < 0 || point.x > MAP_WIDTH || point.y < 0 || point.y > MAP_HEIGHT) return;
-    const selected = this.points[this.selectedIndex];
-    if (!selected) return;
-    selected.x = Phaser.Math.Clamp(Math.round(point.x), 0, MAP_WIDTH);
-    selected.y = Phaser.Math.Clamp(Math.round(point.y), 0, MAP_HEIGHT);
+    const item = this.activePointers.get(pointer.id);
+    if (!item) return;
+    const dx = pointer.x - item.lastX;
+    const dy = pointer.y - item.lastY;
+    item.lastX = pointer.x;
+    item.lastY = pointer.y;
+    if (Math.hypot(pointer.x - item.startX, pointer.y - item.startY) > TAP_SLOP) item.moved = true;
+
+    const touches = this.getActiveTouchPointers();
+    if (touches.length >= 2) {
+      if (!this.gesture || this.gesture.type !== 'pinch') {
+        const [a, b] = touches;
+        this.gesture = {
+          type: 'pinch',
+          startDistance: Math.max(1, Phaser.Math.Distance.Between(a.pointer.x, a.pointer.y, b.pointer.x, b.pointer.y)),
+          startZoom: this.zoom,
+          centerX: (a.pointer.x + b.pointer.x) / 2,
+          centerY: (a.pointer.y + b.pointer.y) / 2
+        };
+      }
+      const [a, b] = touches;
+      const distance = Phaser.Math.Distance.Between(a.pointer.x, a.pointer.y, b.pointer.x, b.pointer.y);
+      const centerX = (a.pointer.x + b.pointer.x) / 2;
+      const centerY = (a.pointer.y + b.pointer.y) / 2;
+      const anchor = this.scene.screenToMap(this.gesture.centerX, this.gesture.centerY);
+      const zoom = Phaser.Math.Clamp(this.gesture.startZoom * distance / this.gesture.startDistance, 0.6, 3);
+      this.zoomAt(zoom, centerX, centerY, anchor);
+      item.moved = true;
+      return;
+    }
+
+    if (!this.gesture || this.gesture.type === 'pinch') {
+      this.gesture = { type: 'pan', pointerId: pointer.id };
+    }
+    if (this.gesture.type === 'pending' && item.moved) {
+      this.gesture.type = item.pointIndex >= 0 ? 'move-point' : 'pan';
+      this.gesture.pointerId = pointer.id;
+    }
+    if (this.gesture.pointerId !== pointer.id) return;
+
+    if (this.gesture.type === 'move-point') {
+      const point = this.scene.screenToMap(pointer.x, pointer.y);
+      const selected = this.points[item.pointIndex];
+      if (!selected) return;
+      selected.x = Phaser.Math.Clamp(Math.round(point.x), 0, MAP_WIDTH);
+      selected.y = Phaser.Math.Clamp(Math.round(point.y), 0, MAP_HEIGHT);
+      this.selectedIndex = item.pointIndex;
+      this.redraw();
+    } else if (this.gesture.type === 'pan') {
+      const rootScale = this.scene.worldRoot.scaleX || 1;
+      this.panX += dx / rootScale;
+      this.panY += dy / rootScale;
+      this.scene.setMapEditorTransform(this.zoom, this.panX, this.panY);
+    }
+  }
+
+  onPointerUp(pointer) {
+    const item = this.activePointers.get(pointer.id);
+    if (!item) return;
+    const touchesBefore = this.getActiveTouchPointers().length;
+    this.activePointers.delete(pointer.id);
+
+    if (this.gesture?.type === 'pending' && !item.moved && touchesBefore < 2) {
+      const point = this.scene.screenToMap(pointer.x, pointer.y);
+      if (point.x >= 0 && point.x <= MAP_WIDTH && point.y >= 0 && point.y <= MAP_HEIGHT &&
+          !this.isUiPointer(pointer)) {
+        if (item.pointIndex >= 0) {
+          this.selectedIndex = item.pointIndex;
+        } else {
+          this.points.push({ x: Math.round(point.x), y: Math.round(point.y) });
+          this.selectedIndex = this.points.length - 1;
+        }
+        this.redraw();
+      }
+    }
+    if (this.activePointers.size === 0) this.gesture = null;
+    else if (this.getActiveTouchPointers().length < 2) this.gesture = null;
+  }
+
+  zoomAt(nextZoom, screenX, screenY, mapAnchor = this.scene.screenToMap(screenX, screenY)) {
+    const rootPoint = this.scene.worldRoot.getLocalPoint(screenX, screenY);
+    this.zoom = Phaser.Math.Clamp(nextZoom, 0.6, 3);
+    this.panX = rootPoint.x - mapAnchor.x * this.zoom;
+    this.panY = rootPoint.y - mapAnchor.y * this.zoom;
+    this.scene.setMapEditorTransform(this.zoom, this.panX, this.panY);
     this.redraw();
   }
 
@@ -210,8 +307,8 @@ export default class MapEditor {
       control.label.setColor(active ? '#caffd7' : '#ffffff');
     });
     this.infoText?.setText(this.mode === 'road'
-      ? `ДОРОГА · касание — точка · перетаскивание — перемещение · масштаб ${Math.round(this.zoom * 100)}%`
-      : `БАШНИ · касание — площадка · перетаскивание — перемещение · масштаб ${Math.round(this.zoom * 100)}%`);
+      ? `ДОРОГА · тап — добавить точку · перетаскивание точки — переместить · свайп по пустому месту — двигать карту · pinch — масштаб ${Math.round(this.zoom * 100)}%`
+      : `БАШНИ · тап — добавить площадку · перетаскивание точки — переместить · свайп по пустому месту — двигать карту · pinch — масштаб ${Math.round(this.zoom * 100)}%`);
   }
 
   drawMarker(point, index, color, selected, isPad) {
@@ -233,12 +330,12 @@ export default class MapEditor {
   }
 
   destroy() {
-    this.scene.input.off('wheel', this.wheelHandler);
-    this.scene.setMapEditorZoom(1);
+    this.scene.setMapEditorTransform(1, 0, 0);
     this.scene.input.off('pointerdown', this.pointerDownHandler);
     this.scene.input.off('pointermove', this.pointerMoveHandler);
     this.scene.input.off('pointerup', this.pointerUpHandler);
     this.scene.input.off('pointerupoutside', this.pointerUpHandler);
+    this.scene.input.off('wheel', this.wheelHandler);
     this.graphics.destroy();
     this.controls.forEach(({ bg, label }) => { bg.destroy(); label.destroy(); });
     this.markers.forEach(marker => marker.destroy());
