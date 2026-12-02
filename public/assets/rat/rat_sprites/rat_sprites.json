@@ -1,0 +1,69 @@
+{
+  "model": "rat mob (rendered from rigged FBX)",
+  "frame": {
+    "width": 192,
+    "height": 192
+  },
+  "anchor_px": [
+    96,
+    134
+  ],
+  "phaser_origin": {
+    "x": 0.5,
+    "y": 0.6979
+  },
+  "note_anchor": "anchor = ground point between the rat's feet (use it for position/depth sorting/shadow)",
+  "camera": {
+    "projection": "orthographic",
+    "elevation_deg": 30,
+    "tile_ratio": "2:1 (e.g. 64x32 tiles)"
+  },
+  "pixels_per_world_unit": 128,
+  "rat_height_world_units": 0.8,
+  "walk_stride_world_units_per_cycle": 0.306,
+  "light": "fixed in screen space (upper-left), identical for all directions",
+  "directions_row_order": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "direction_note": "direction = where the rat faces on screen: S=toward viewer (down), E=right, N=away (up), W=left",
+  "animations": {
+    "idle": {
+      "file": "rat_idle.png",
+      "frames": 8,
+      "fps": 6,
+      "loop": true
+    },
+    "walk": {
+      "file": "rat_walk.png",
+      "frames": 8,
+      "fps": 10,
+      "loop": true
+    },
+    "attack": {
+      "file": "rat_attack.png",
+      "frames": 12,
+      "fps": 14,
+      "loop": false
+    },
+    "hurt": {
+      "file": "rat_hurt.png",
+      "frames": 6,
+      "fps": 12,
+      "loop": false
+    },
+    "death": {
+      "file": "rat_death.png",
+      "frames": 10,
+      "fps": 10,
+      "loop": false
+    }
+  },
+  "sheet_layout": "columns = animation frames, rows = directions (order above); frame index in Phaser = row*frames + col"
+}
