@@ -4,6 +4,7 @@ import { TOWER_TYPES } from '../data/towers.js';
 import { loadMapConfig } from '../data/mapConfig.js';
 import MapEditor from '../systems/MapEditor.js';
 import { RAT_ORIGIN_Y, ratDirection } from '../systems/RatAnimations.js';
+import { CAT_TOWER_DIRECTIONS, CAT_TOWER_ANIMS, catTowerDirectionIndex } from '../systems/CatArcher.js';
 
 const DESIGN_WIDTH = 1280;
 const DESIGN_HEIGHT = 1024;
@@ -153,8 +154,12 @@ export default class GameScene extends Phaser.Scene {
     }
 
     for (const tower of this.towers) {
-      if (time - tower.lastShotTime < tower.cfg.fireRate) continue;
       const target = this.findBestTarget(tower.x, tower.y, tower.cfg.range);
+      if (tower.isCatArcher) {
+        this.updateCatArcher(tower, target, time);
+        continue;
+      }
+      if (time - tower.lastShotTime < tower.cfg.fireRate) continue;
       if (target) {
         tower.lastShotTime = time;
         this.fireTower(tower, target);
@@ -468,14 +473,106 @@ export default class GameScene extends Phaser.Scene {
     pad.occupied = true;
     pad.glow.setVisible(false);
     pad.ring.setVisible(false);
-    const sprite = this.add.sprite(pad.x, pad.y + 8, 'game-atlas', cfg.frame)
-      .setOrigin(0.5, 0.85).setScale(0.1).setDepth(pad.y + 10);
+    const isCatArcher = cfg.id === 'archer';
+    const sprite = isCatArcher
+      ? this.add.sprite(pad.x, pad.y + 8, 'cat_tower_idle', 0)
+          .setOrigin(0.4866, 0.7768).setScale(0.78).setDepth(pad.y + 10)
+      : this.add.sprite(pad.x, pad.y + 8, 'game-atlas', cfg.frame)
+          .setOrigin(0.5, 0.85).setScale(0.1).setDepth(pad.y + 10);
     this.gameLayer.add(sprite);
-    this.tweens.add({ targets: sprite, scaleX: 0.46, scaleY: 0.46,
+    this.tweens.add({ targets: sprite, scaleX: isCatArcher ? 0.78 : 0.46,
+      scaleY: isCatArcher ? 0.78 : 0.46,
       duration: 240, ease: 'Back.easeOut' });
-    this.towers.push({ x: pad.x, y: pad.y - 18, cfg, sprite, lastShotTime: 0 });
+    const tower = { x: pad.x, y: pad.y - 18, cfg, sprite, lastShotTime: 0,
+      isCatArcher, directionIndex: 0, attackState: 'idle', attackTimer: null, target: null };
+    if (isCatArcher) sprite.play('cat_tower_idle_S');
+    this.towers.push(tower);
     this.selectedTowerKey = null;
     this.updateHud();
+  }
+
+  updateCatArcher(tower, target, time) {
+    if (!tower.sprite.active) return;
+    tower.target = target;
+    if (!target) {
+      if (tower.attackState === 'idle') this.playCatTowerAnimation(tower, 'idle', tower.directionIndex);
+      return;
+    }
+
+    const direction = catTowerDirectionIndex(target.x - tower.x, (target.y - 15) - tower.y);
+    if (direction !== tower.directionIndex) {
+      tower.directionIndex = direction;
+      const state = tower.attackState === 'idle' ? 'idle' : tower.attackState;
+      const current = tower.sprite.anims.currentFrame?.index ?? 0;
+      const frameCount = CAT_TOWER_ANIMS[state].frames;
+      const localFrame = current % frameCount;
+      this.playCatTowerAnimation(tower, state, direction, localFrame);
+    }
+
+    if (tower.attackState === 'idle' && time - tower.lastShotTime >= tower.cfg.fireRate) {
+      tower.lastShotTime = time;
+      tower.attackState = 'draw';
+      this.playCatTowerAnimation(tower, 'draw', tower.directionIndex);
+      tower.sprite.once('animationcomplete', () => {
+        if (!tower.sprite.active || !tower.target) {
+          tower.attackState = 'idle';
+          if (tower.sprite.active) this.playCatTowerAnimation(tower, 'idle', tower.directionIndex);
+          return;
+        }
+        tower.attackState = 'hold';
+        this.playCatTowerAnimation(tower, 'hold', tower.directionIndex);
+        tower.attackTimer = this.time.delayedCall(260, () => {
+          if (!tower.sprite.active || !tower.target) return;
+          tower.attackState = 'release';
+          this.playCatTowerAnimation(tower, 'release', tower.directionIndex);
+          this.spawnCatArrow(tower, tower.target, tower.directionIndex);
+          tower.sprite.once('animationcomplete', () => {
+            if (!tower.sprite.active) return;
+            tower.attackState = 'idle';
+            this.playCatTowerAnimation(tower, 'idle', tower.directionIndex);
+          });
+        });
+      });
+    }
+  }
+
+  playCatTowerAnimation(tower, state, directionIndex, startFrame = 0) {
+    const direction = CAT_TOWER_DIRECTIONS[directionIndex] || 'S';
+    const key = `cat_tower_${state}_${direction}`;
+    if (!tower.sprite.anims.currentAnim || tower.sprite.anims.currentAnim.key !== key) {
+      tower.sprite.play({ key, startFrame });
+    }
+  }
+
+  spawnCatArrow(tower, target, directionIndex) {
+    if (!target?.active || target.isDead) return;
+    const arrow = this.add.sprite(tower.x, tower.y - 64, 'cat_tower_arrow', directionIndex)
+      .setOrigin(0.5, 0.5).setScale(0.72).setDepth(tower.y + 120);
+    this.gameLayer.add(arrow);
+    const startX = arrow.x;
+    const startY = arrow.y;
+    const endX = target.x;
+    const endY = target.y - 18;
+    const flightTime = Math.max(90,
+      Phaser.Math.Distance.Between(startX, startY, endX, endY) /
+      tower.cfg.projectileSpeed * 1000);
+    this.tweens.add({
+      targets: arrow, x: endX, y: endY, duration: flightTime, ease: 'Linear',
+      onUpdate: () => arrow.setDepth(arrow.y + 120),
+      onComplete: () => {
+        const hitX = arrow.x;
+        const hitY = arrow.y;
+        arrow.destroy();
+        if (target.active && !target.isDead) {
+          this.onProjectileImpact(tower.cfg, target, hitX, hitY);
+        } else {
+          const flash = this.add.circle(hitX, hitY, 5, 0xffdf70, 0.8).setDepth(hitY + 30);
+          this.gameLayer.add(flash);
+          this.tweens.add({ targets: flash, scale: 2.2, alpha: 0, duration: 180,
+            onComplete: () => flash.destroy() });
+        }
+      }
+    });
   }
 
   findBestTarget(x, y, range) {
