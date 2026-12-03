@@ -2,9 +2,9 @@ export const CAT_TOWER_ORIGIN = { x: 0.4866, y: 0.7768 };
 export const CAT_TOWER_DIRECTIONS = ['S','SSW','SW','WSW','W','WNW','NW','NNW','N','NNE','NE','ENE','E','ESE','SE','SSE'];
 export const CAT_TOWER_ANIMS = {
   idle: { frames: 8, fps: 6, loop: true },
-  draw: { frames: 8, fps: 12, loop: false },
+  draw: { frames: 8, fps: 18, loop: false },
   hold: { frames: 4, fps: 8, loop: true },
-  release: { frames: 6, fps: 14, loop: false }
+  release: { frames: 6, fps: 20, loop: false }
 };
 
 export function loadCatTowerAssets(scene) {
