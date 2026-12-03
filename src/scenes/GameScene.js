@@ -58,6 +58,8 @@ export default class GameScene extends Phaser.Scene {
     this.towerCards = {};
     this.pads = [];
     this.towers = [];
+    this.selectedTower = null;
+    this.towerSettingsUi = null;
     this.enemies = [];
     this.enemyTweens = [];
     this.enemySpawnIndex = 0;
@@ -96,6 +98,9 @@ export default class GameScene extends Phaser.Scene {
       this.enemyTweens.forEach((tween) => tween.stop());
       this.enemyTweens = [];
       this.mapEditor?.destroy();
+      this.towerSettingsUi?.destroy(true);
+      this.towerSettingsUi = null;
+      this.selectedTower = null;
     });
   }
 
@@ -154,7 +159,7 @@ export default class GameScene extends Phaser.Scene {
     }
 
     for (const tower of this.towers) {
-      const target = this.findBestTarget(tower.x, tower.y, tower.cfg.range);
+      const target = this.findBestTarget(tower.x, tower.y, tower.cfg.range, tower.targetMode);
       if (tower.isCatArcher) {
         this.updateCatArcher(tower, target, time);
         continue;
@@ -491,12 +496,128 @@ export default class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: sprite, scaleX: isCatArcher ? 0.78 : 0.46,
       scaleY: isCatArcher ? 0.78 : 0.46,
       duration: 240, ease: 'Back.easeOut' });
-    const tower = { x: pad.x, y: pad.y - 18, cfg, sprite, lastShotTime: 0,
-      isCatArcher, directionIndex: 0, attackState: 'idle', attackTimer: null, target: null };
+    const tower = {
+      x: pad.x, y: pad.y - 18, cfg: { ...cfg }, baseCfg: { ...cfg }, sprite,
+      lastShotTime: 0, isCatArcher, directionIndex: 0, attackState: 'idle',
+      attackTimer: null, target: null, targetMode: 'first', level: 1, pad
+    };
+    sprite.setInteractive({ useHandCursor: true });
+    sprite.on('pointerdown', () => this.openTowerSettings(tower));
     if (isCatArcher) sprite.play('cat_tower_idle_S');
     this.towers.push(tower);
     this.selectedTowerKey = null;
     this.updateHud();
+  }
+
+  openTowerSettings(tower) {
+    if (this.isPaused || !tower?.sprite?.active) return;
+    this.selectedTower = tower;
+    this.towerSettingsUi?.destroy(true);
+
+    const ui = this.add.container(0, 0).setDepth(2200);
+    this.towerSettingsUi = ui;
+    const shade = this.add.rectangle(640, 512, DESIGN_WIDTH, DESIGN_HEIGHT, 0x050914, 0.72)
+      .setInteractive();
+    const panel = this.add.rectangle(640, 505, 430, 390, 0x17243a, 0.99)
+      .setStrokeStyle(3, 0xc89d42, 1).setInteractive();
+    const title = this.add.text(640, 337, tower.cfg.name.toUpperCase(), {
+      fontFamily: 'Arial', fontSize: '25px', fontStyle: 'bold',
+      color: '#ffdf8a', stroke: '#241708', strokeThickness: 4
+    }).setOrigin(0.5);
+    const close = this.add.text(827, 320, '✕', {
+      fontFamily: 'Arial', fontSize: '26px', fontStyle: 'bold', color: '#ffffff',
+      backgroundColor: '#713b36', padding: { x: 9, y: 4 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    close.on('pointerdown', () => this.closeTowerSettings());
+
+    const stats = this.add.text(470, 385, '', {
+      fontFamily: 'Arial', fontSize: '19px', color: '#f4ead2',
+      lineSpacing: 10
+    });
+    const targetLabel = this.add.text(640, 520, 'ПРИОРИТЕТ ЦЕЛИ', {
+      fontFamily: 'Arial', fontSize: '16px', fontStyle: 'bold', color: '#a9c7e8'
+    }).setOrigin(0.5);
+    const targetButton = this.add.text(640, 562, '', {
+      fontFamily: 'Arial', fontSize: '19px', fontStyle: 'bold',
+      color: '#ffffff', backgroundColor: '#28543f',
+      padding: { x: 18, y: 12 }, align: 'center'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    targetButton.on('pointerdown', () => {
+      tower.targetMode = tower.targetMode === 'first' ? 'last' : 'first';
+      this.refreshTowerSettings();
+    });
+
+    const upgradeButton = this.add.text(640, 646, '', {
+      fontFamily: 'Arial', fontSize: '19px', fontStyle: 'bold',
+      color: '#fff4cf', backgroundColor: '#80551b',
+      padding: { x: 22, y: 13 }, align: 'center'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    upgradeButton.on('pointerdown', () => this.upgradeTower(tower));
+
+    const hint = this.add.text(640, 713, 'Нажмите на башню ещё раз или ✕, чтобы закрыть', {
+      fontFamily: 'Arial', fontSize: '12px', color: '#aab6c8'
+    }).setOrigin(0.5);
+    shade.on('pointerdown', () => this.closeTowerSettings());
+    ui.add([shade, panel, title, close, stats, targetLabel, targetButton, upgradeButton, hint]);
+    ui.setData('stats', stats);
+    ui.setData('targetButton', targetButton);
+    ui.setData('upgradeButton', upgradeButton);
+    this.refreshTowerSettings();
+  }
+
+  refreshTowerSettings() {
+    const tower = this.selectedTower;
+    const ui = this.towerSettingsUi;
+    if (!tower || !ui?.active) return;
+    const stats = ui.getData('stats');
+    const targetButton = ui.getData('targetButton');
+    const upgradeButton = ui.getData('upgradeButton');
+    const cfg = tower.cfg;
+    stats.setText([
+      `Уровень: ${tower.level}/3`,
+      `Урон: ${cfg.damage}`,
+      `Радиус: ${cfg.range}`,
+      `Интервал атаки: ${(cfg.fireRate / 1000).toFixed(2)} сек.`,
+      `Скорость снаряда: ${cfg.projectileSpeed}`
+    ].join('\\n'));
+    targetButton.setText(tower.targetMode === 'first'
+      ? 'Первая цель · ближе к выходу'
+      : 'Последняя цель · дальше от выхода');
+    const costs = [0, 100, 180];
+    if (tower.level >= 3) {
+      upgradeButton.setText('МАКСИМАЛЬНЫЙ УРОВЕНЬ')
+        .setAlpha(0.55).disableInteractive();
+    } else {
+      const cost = costs[tower.level];
+      upgradeButton.setText(`УЛУЧШИТЬ · ${cost} ЗОЛОТА`)
+        .setAlpha(this.gold >= cost ? 1 : 0.5).setInteractive({ useHandCursor: true });
+    }
+  }
+
+  upgradeTower(tower) {
+    if (!tower || tower !== this.selectedTower || tower.level >= 3) return;
+    const costs = [0, 100, 180];
+    const cost = costs[tower.level];
+    if (this.gold < cost) {
+      this.cameras.main.shake(90, 0.002);
+      return;
+    }
+    this.gold -= cost;
+    tower.level += 1;
+    tower.cfg.damage = Math.round(tower.baseCfg.damage * (1 + 0.25 * (tower.level - 1)));
+    tower.cfg.range = Math.round(tower.baseCfg.range * (1 + 0.08 * (tower.level - 1)));
+    tower.cfg.fireRate = Math.round(tower.baseCfg.fireRate * Math.pow(0.92, tower.level - 1));
+    tower.cfg.projectileSpeed = Math.round(tower.baseCfg.projectileSpeed * (1 + 0.12 * (tower.level - 1)));
+    this.updateHud();
+    this.refreshTowerSettings();
+    this.tweens.add({ targets: tower.sprite, scaleX: tower.sprite.scaleX * 1.1,
+      scaleY: tower.sprite.scaleY * 1.1, duration: 120, yoyo: true });
+  }
+
+  closeTowerSettings() {
+    this.towerSettingsUi?.destroy(true);
+    this.towerSettingsUi = null;
+    this.selectedTower = null;
   }
 
   updateCatArcher(tower, target, time) {
@@ -619,18 +740,20 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
-  findBestTarget(x, y, range) {
+  findBestTarget(x, y, range, targetMode = 'first') {
     let best = null;
-    let nearestDistance = Infinity;
-    let bestProgress = -1;
+    let bestProgress = targetMode === 'first' ? -Infinity : Infinity;
     for (const enemy of this.enemies) {
       if (!enemy.active || enemy.isDead) continue;
       const distance = Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y - 15);
       if (distance > range) continue;
-      if (distance < nearestDistance ||
-          (distance === nearestDistance && enemy.progress > bestProgress)) {
+      // progress grows from the entrance (0) toward the exit (1).
+      // "first" means closest to the exit; "last" means farthest from it.
+      const isBetter = targetMode === 'first'
+        ? enemy.progress > bestProgress
+        : enemy.progress < bestProgress;
+      if (isBetter) {
         best = enemy;
-        nearestDistance = distance;
         bestProgress = enemy.progress;
       }
     }
