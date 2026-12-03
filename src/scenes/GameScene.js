@@ -511,6 +511,10 @@ export default class GameScene extends Phaser.Scene {
 
   openTowerSettings(tower) {
     if (this.isPaused || !tower?.sprite?.active) return;
+    if (this.selectedTower === tower && this.towerSettingsUi) {
+      this.closeTowerSettings();
+      return;
+    }
     this.selectedTower = tower;
     this.towerSettingsUi?.destroy(true);
 
