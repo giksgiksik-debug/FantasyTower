@@ -474,9 +474,12 @@ export default class GameScene extends Phaser.Scene {
     pad.glow.setVisible(false);
     pad.ring.setVisible(false);
     const isCatArcher = cfg.id === 'archer';
+    // Sort the cat by the ground contact point at the bottom of its sprite.
+    // Enemies use their ground position (container.y) as the same depth reference.
+    const catGroundDepth = pad.y + 8 + (224 * (1 - 0.7768) * 0.78);
     const sprite = isCatArcher
       ? this.add.sprite(pad.x, pad.y + 8, 'cat_tower_idle', 0)
-          .setOrigin(0.4866, 0.7768).setScale(0.78).setDepth(pad.y + 10)
+          .setOrigin(0.4866, 0.7768).setScale(0.78).setDepth(catGroundDepth)
       : this.add.sprite(pad.x, pad.y + 8, 'game-atlas', cfg.frame)
           .setOrigin(0.5, 0.85).setScale(0.1).setDepth(pad.y + 10);
     this.gameLayer.add(sprite);
@@ -602,13 +605,17 @@ export default class GameScene extends Phaser.Scene {
 
   findBestTarget(x, y, range) {
     let best = null;
-    let furthestProgress = -1;
+    let nearestDistance = Infinity;
+    let bestProgress = -1;
     for (const enemy of this.enemies) {
-      if (enemy.isDead) continue;
+      if (!enemy.active || enemy.isDead) continue;
       const distance = Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y - 15);
-      if (distance <= range && enemy.progress > furthestProgress) {
+      if (distance > range) continue;
+      if (distance < nearestDistance ||
+          (distance === nearestDistance && enemy.progress > bestProgress)) {
         best = enemy;
-        furthestProgress = enemy.progress;
+        nearestDistance = distance;
+        bestProgress = enemy.progress;
       }
     }
     return best;
