@@ -9,6 +9,7 @@ import { CAT_TOWER_DIRECTIONS, CAT_TOWER_ANIMS, catTowerDirectionIndex } from '.
 const DESIGN_WIDTH = 1280;
 const DESIGN_HEIGHT = 1024;
 const MAP_HEIGHT = 720;
+const MAP_TOP = 64;
 const GEM_TYPES = ['gem_purple', 'gem_yellow', 'gem_green', 'gem_blue', 'gem_red'];
 const ENEMY_CONFIGS = Object.freeze({
   goblin:   { frame: 'sprite_08', scale: 0.28, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
@@ -107,9 +108,10 @@ export default class GameScene extends Phaser.Scene {
   buildWorld() {
     // BootScene owns asset loading; preserve the established project-wide texture keys.
     this.backgroundLayer.add(
-      this.add.image(DESIGN_WIDTH / 2, MAP_HEIGHT / 2, 'world-map').setDisplaySize(DESIGN_WIDTH, MAP_HEIGHT)
+      this.add.image(DESIGN_WIDTH / 2, MAP_TOP + MAP_HEIGHT / 2, 'world-map').setDisplaySize(DESIGN_WIDTH, MAP_HEIGHT)
     );
-    this.uiLayer.add(this.add.rectangle(0, MAP_HEIGHT, DESIGN_WIDTH, DESIGN_HEIGHT - MAP_HEIGHT, 0x101a2d)
+    this.gameLayer.setPosition(0, MAP_TOP);
+    this.uiLayer.add(this.add.rectangle(0, MAP_TOP + MAP_HEIGHT, DESIGN_WIDTH, DESIGN_HEIGHT - MAP_TOP - MAP_HEIGHT, 0x101a2d)
       .setOrigin(0).setDepth(0));
 
     if (this.mapEditorMode) {
@@ -121,8 +123,6 @@ export default class GameScene extends Phaser.Scene {
     this.createTowerPads();
     this.createTopHud();
     this.createBottomUi();
-    this.createMatch3Board();
-    this.createInputHandlers();
 
     if (this.roadPath) {
       this.enemyTimer = this.time.addEvent({
@@ -269,21 +269,22 @@ export default class GameScene extends Phaser.Scene {
   }
 
   createBottomUi() {
+    const top = MAP_TOP + MAP_HEIGHT;
     const dock = this.add.graphics().setDepth(1490);
     dock.fillGradientStyle(0x111d31, 0x111d31, 0x080e1b, 0x080e1b, 1);
-    dock.fillRect(0, MAP_HEIGHT, DESIGN_WIDTH, DESIGN_HEIGHT - MAP_HEIGHT);
+    dock.fillRect(0, top, DESIGN_WIDTH, DESIGN_HEIGHT - top);
     dock.lineStyle(2, 0x9b7438, 0.9);
-    dock.lineBetween(0, MAP_HEIGHT, DESIGN_WIDTH, MAP_HEIGHT);
+    dock.lineBetween(0, top, DESIGN_WIDTH, top);
     this.uiLayer.add(dock);
 
-    // Левая зона: компактные карточки башен без пересечения с Match-3.
-    const leftPanel = this.add.graphics().setDepth(1498);
-    leftPanel.fillStyle(0x17243a, 0.94);
-    leftPanel.fillRoundedRect(18, 746, 374, 258, 12);
-    leftPanel.lineStyle(1.5, 0x92703b, 0.9);
-    leftPanel.strokeRoundedRect(18, 746, 374, 258, 12);
-    this.uiLayer.add(leftPanel);
-    this.uiLayer.add(this.add.text(205, 761, 'БАШНИ ОБОРОНЫ', {
+    // Compact tower dock. Match-3 is disabled for this gameplay iteration.
+    const panel = this.add.graphics().setDepth(1498);
+    panel.fillStyle(0x17243a, 0.96);
+    panel.fillRoundedRect(18, top + 12, 760, 212, 12);
+    panel.lineStyle(1.5, 0x92703b, 0.9);
+    panel.strokeRoundedRect(18, top + 12, 760, 212, 12);
+    this.uiLayer.add(panel);
+    this.uiLayer.add(this.add.text(398, top + 23, 'БАШНИ ОБОРОНЫ', {
       fontSize: '17px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#f7d98a', stroke: '#35230d', strokeThickness: 3,
       letterSpacing: 1.5
@@ -294,35 +295,32 @@ export default class GameScene extends Phaser.Scene {
       const style = CARD_STYLES[key];
       const col = index % 2;
       const row = Math.floor(index / 2);
-      const x = 111 + col * 184;
-      const y = 829 + row * 88;
+      const x = 210 + col * 370;
+      const y = top + 91 + row * 88;
       const container = this.add.container(x, y).setDepth(1502);
       const card = this.add.graphics();
       card.fillStyle(style.bgTint, 1);
-      card.fillRoundedRect(-84, -38, 168, 76, 8);
+      card.fillRoundedRect(-164, -36, 328, 72, 8);
       card.lineStyle(2, style.accent, 0.95);
-      card.strokeRoundedRect(-84, -38, 168, 76, 8);
-      card.lineStyle(1, 0xffffff, 0.16);
-      card.strokeRoundedRect(-79, -33, 158, 66, 6);
-      const icon = addSprite(this, cfg.frame, -53, 0, { scale: 0.255 });
-      const name = this.add.text(-25, -17, style.label, {
-        fontSize: '13px', fontFamily: 'Arial', fontStyle: 'bold',
-        color: '#ffffff', stroke: '#000000', strokeThickness: 2,
-        align: 'left'
+      card.strokeRoundedRect(-164, -36, 328, 72, 8);
+      const icon = addSprite(this, cfg.frame, -125, 0, { scale: 0.24 });
+      const name = this.add.text(-86, -15, style.label, {
+        fontSize: '15px', fontFamily: 'Arial', fontStyle: 'bold',
+        color: '#ffffff', stroke: '#000000', strokeThickness: 2
       }).setOrigin(0, 0.5);
       const pricePlate = this.add.graphics();
       pricePlate.fillStyle(0x080e18, 0.98);
-      pricePlate.fillRoundedRect(-27, 7, 76, 24, 5);
-      const coin = addSprite(this, 'sprite_32', -14, 19, { scale: 0.19 });
-      const price = this.add.text(8, 19, String(cfg.cost), {
+      pricePlate.fillRoundedRect(74, -14, 76, 27, 5);
+      const coin = addSprite(this, 'sprite_32', 87, 0, { scale: 0.18 });
+      const price = this.add.text(111, 0, String(cfg.cost), {
         fontSize: '14px', fontFamily: 'Arial', fontStyle: 'bold',
         color: '#ffdf72', stroke: '#000000', strokeThickness: 2
       }).setOrigin(0.5);
       const outline = this.add.graphics().setVisible(false);
       outline.lineStyle(3, 0x7dff9b, 1);
-      outline.strokeRoundedRect(-88, -42, 176, 84, 10);
+      outline.strokeRoundedRect(-168, -40, 336, 80, 10);
       container.add([card, icon, name, pricePlate, coin, price, outline]);
-      container.setSize(172, 80).setInteractive({ useHandCursor: true });
+      container.setSize(328, 72).setInteractive({ useHandCursor: true });
       container.on('pointerdown', () => this.selectTowerCard(key));
       this.uiLayer.add(container);
       this.towerCards[key] = {
@@ -330,67 +328,33 @@ export default class GameScene extends Phaser.Scene {
       };
     });
 
-    // Центральная зона: поле Match-3 с одинаковыми отступами вокруг сетки.
-    const boardPanel = this.add.graphics().setDepth(1498);
-    boardPanel.fillStyle(0x17243a, 0.96);
-    boardPanel.fillRoundedRect(414, 738, 452, 266, 12);
-    boardPanel.lineStyle(2, 0xc18a3b, 0.95);
-    boardPanel.strokeRoundedRect(414, 738, 452, 266, 12);
-    this.uiLayer.add(boardPanel);
-    this.uiLayer.add(addSprite(this, 'sprite_22', 640, 870, {
-      displayWidth: 414, displayHeight: 282, depth: 1500
-    }));
-    this.gemSelectCursor = addSprite(this, 'sprite_23', 0, 0, {
-      displayWidth: 54, displayHeight: 54, depth: 1515
-    }).setVisible(false);
-    this.uiLayer.add(this.gemSelectCursor);
-    this.tweens.add({
-      targets: this.gemSelectCursor, scaleX: this.gemSelectCursor.scaleX * 1.06,
-      scaleY: this.gemSelectCursor.scaleY * 1.06, duration: 480, yoyo: true, repeat: -1
-    });
+    const info = this.add.graphics().setDepth(1498);
+    info.fillStyle(0x17243a, 0.96);
+    info.fillRoundedRect(798, top + 12, 464, 212, 12);
+    info.lineStyle(1.5, 0x92703b, 0.9);
+    info.strokeRoundedRect(798, top + 12, 464, 212, 12);
+    this.uiLayer.add(info);
 
-    // Правая зона: показатели слева, цель волны справа, заклинание внизу.
-    const rightPanel = this.add.graphics().setDepth(1498);
-    rightPanel.fillStyle(0x17243a, 0.96);
-    rightPanel.fillRoundedRect(882, 746, 380, 258, 12);
-    rightPanel.lineStyle(1.5, 0x92703b, 0.9);
-    rightPanel.strokeRoundedRect(882, 746, 380, 258, 12);
-    rightPanel.lineStyle(1, 0x8c744e, 0.65);
-    rightPanel.lineBetween(1072, 765, 1072, 922);
-    this.uiLayer.add(rightPanel);
-
-    this.comboText = this.add.text(975, 790, 'КОМБО  x1', {
-      fontSize: '19px', fontFamily: 'Arial', fontStyle: 'bold',
+    this.comboText = this.add.text(910, top + 49, 'КОМБО  x1', {
+      fontSize: '18px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#ffdc78', stroke: '#111827', strokeThickness: 3
     }).setOrigin(0.5).setDepth(1503);
     this.uiLayer.add(this.comboText);
-    const manaCrystal = addSprite(this, 'sprite_33', 945, 846, { scale: 0.22, depth: 1503 });
-    this.uiLayer.add(manaCrystal);
-    this.manaGainText = this.add.text(1001, 846, '+15 маны', {
-      fontSize: '15px', fontFamily: 'Arial', fontStyle: 'bold',
+    this.manaGainText = this.add.text(910, top + 91, 'Мана: 120', {
+      fontSize: '16px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#83e5ff', stroke: '#111827', strokeThickness: 2
     }).setOrigin(0.5).setDepth(1503);
     this.uiLayer.add(this.manaGainText);
 
-    this.uiLayer.add(addSprite(this, 'sprite_39', 1166, 792, { scale: 0.31, depth: 1503 }));
-    this.waveGoalTitle = this.add.text(1166, 839, `ВОЛНА ${this.waveNumber}/${this.maxWaves}`, {
+    this.uiLayer.add(addSprite(this, 'sprite_39', 1132, top + 54, { scale: 0.27, depth: 1503 }));
+    this.waveGoalTitle = this.add.text(1132, top + 100, `ВОЛНА ${this.waveNumber}/${this.maxWaves}`, {
       fontSize: '16px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#ffdc78', stroke: '#111827', strokeThickness: 3
     }).setOrigin(0.5).setDepth(1503);
-    this.uiLayer.add(this.waveGoalTitle);
-    const goalText = this.add.text(1166, 887, 'Отразить 15 волн\\nи защитить замок', {
-      fontSize: '14px', fontFamily: 'Arial', fontStyle: 'bold',
-      color: '#f3e5c2', align: 'center', lineSpacing: 4,
-      stroke: '#111827', strokeThickness: 2,
-      wordWrap: { width: 164 }
-    }).setOrigin(0.5).setDepth(1503);
-    this.uiLayer.add(goalText);
-
-    this.spellBtnBg = this.add.rectangle(1072, 960, 340, 42, 0x8a5a18, 1)
-      .setStrokeStyle(2, 0xf0c45c, 1)
-      .setDepth(1503)
+    this.spellBtnBg = this.add.rectangle(1030, top + 177, 390, 42, 0x8a5a18, 1)
+      .setStrokeStyle(2, 0xf0c45c, 1).setDepth(1503)
       .setInteractive({ useHandCursor: true });
-    this.spellBtnText = this.add.text(1072, 960, '⚡  РАЗРЯД  ·  50 МАНЫ', {
+    this.spellBtnText = this.add.text(1030, top + 177, '⚡  РАЗРЯД  ·  50 МАНЫ', {
       fontSize: '15px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#fff4d0', stroke: '#3a230b', strokeThickness: 3
     }).setOrigin(0.5).setDepth(1504);
@@ -522,7 +486,7 @@ export default class GameScene extends Phaser.Scene {
     // selected tower. The world itself is scaled and centered by worldRoot.
     const worldScale = this.worldRoot?.scaleX || 1;
     const anchorX = (this.worldRoot?.x || 0) + tower.x * worldScale;
-    const anchorY = (this.worldRoot?.y || 0) + (tower.y - 18) * worldScale;
+    const anchorY = (this.worldRoot?.y || 0) + (MAP_TOP + tower.y - 18) * worldScale;
     const width = 304;
     const height = 258;
     const margin = 12;
