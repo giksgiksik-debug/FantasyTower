@@ -518,51 +518,62 @@ export default class GameScene extends Phaser.Scene {
     this.selectedTower = tower;
     this.towerSettingsUi?.destroy(true);
 
-    const ui = this.add.container(0, 0).setDepth(2200);
+    // Keep the compact settings card in screen space, anchored beside the
+    // selected tower. The world itself is scaled and centered by worldRoot.
+    const worldScale = this.worldRoot?.scaleX || 1;
+    const anchorX = (this.worldRoot?.x || 0) + tower.x * worldScale;
+    const anchorY = (this.worldRoot?.y || 0) + (tower.y - 18) * worldScale;
+    const width = 304;
+    const height = 258;
+    const margin = 12;
+    const viewportWidth = this.scale.width;
+    const viewportHeight = this.scale.height;
+    let x = anchorX + 24;
+    if (x + width > viewportWidth - margin) x = anchorX - width - 24;
+    x = Phaser.Math.Clamp(x, margin, Math.max(margin, viewportWidth - width - margin));
+    let y = anchorY - height / 2;
+    if (y < margin) y = anchorY + 24;
+    y = Phaser.Math.Clamp(y, margin, Math.max(margin, viewportHeight - height - margin));
+
+    const ui = this.add.container(x, y).setDepth(2200);
     this.towerSettingsUi = ui;
-    const shade = this.add.rectangle(640, 512, DESIGN_WIDTH, DESIGN_HEIGHT, 0x050914, 0.72)
-      .setInteractive();
-    const panel = this.add.rectangle(640, 505, 430, 390, 0x17243a, 0.99)
-      .setStrokeStyle(3, 0xc89d42, 1).setInteractive();
-    const title = this.add.text(640, 337, tower.cfg.name.toUpperCase(), {
-      fontFamily: 'Arial', fontSize: '25px', fontStyle: 'bold',
-      color: '#ffdf8a', stroke: '#241708', strokeThickness: 4
-    }).setOrigin(0.5);
-    const close = this.add.text(827, 320, '✕', {
-      fontFamily: 'Arial', fontSize: '26px', fontStyle: 'bold', color: '#ffffff',
-      backgroundColor: '#713b36', padding: { x: 9, y: 4 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    const panel = this.add.rectangle(0, 0, width, height, 0x17243a, 0.98)
+      .setStrokeStyle(2, 0xc89d42, 1).setOrigin(0);
+    const title = this.add.text(14, 12, tower.cfg.name.toUpperCase(), {
+      fontFamily: 'Arial', fontSize: '18px', fontStyle: 'bold',
+      color: '#ffdf8a', stroke: '#241708', strokeThickness: 3
+    });
+    const close = this.add.text(width - 14, 10, '✕', {
+      fontFamily: 'Arial', fontSize: '20px', fontStyle: 'bold', color: '#ffffff',
+      backgroundColor: '#713b36', padding: { x: 6, y: 3 }
+    }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
     close.on('pointerdown', () => this.closeTowerSettings());
 
-    const stats = this.add.text(470, 385, '', {
-      fontFamily: 'Arial', fontSize: '19px', color: '#f4ead2',
-      lineSpacing: 10
+    const stats = this.add.text(14, 46, '', {
+      fontFamily: 'Arial', fontSize: '14px', color: '#f4ead2',
+      lineSpacing: 4
     });
-    const targetLabel = this.add.text(640, 520, 'ПРИОРИТЕТ ЦЕЛИ', {
-      fontFamily: 'Arial', fontSize: '16px', fontStyle: 'bold', color: '#a9c7e8'
-    }).setOrigin(0.5);
-    const targetButton = this.add.text(640, 562, '', {
-      fontFamily: 'Arial', fontSize: '19px', fontStyle: 'bold',
+    const targetLabel = this.add.text(14, 142, 'ПРИОРИТЕТ ЦЕЛИ', {
+      fontFamily: 'Arial', fontSize: '12px', fontStyle: 'bold', color: '#a9c7e8'
+    });
+    const targetButton = this.add.text(width / 2, 174, '', {
+      fontFamily: 'Arial', fontSize: '13px', fontStyle: 'bold',
       color: '#ffffff', backgroundColor: '#28543f',
-      padding: { x: 18, y: 12 }, align: 'center'
+      padding: { x: 10, y: 8 }, align: 'center'
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     targetButton.on('pointerdown', () => {
       tower.targetMode = tower.targetMode === 'first' ? 'last' : 'first';
       this.refreshTowerSettings();
     });
 
-    const upgradeButton = this.add.text(640, 646, '', {
-      fontFamily: 'Arial', fontSize: '19px', fontStyle: 'bold',
+    const upgradeButton = this.add.text(width / 2, 222, '', {
+      fontFamily: 'Arial', fontSize: '14px', fontStyle: 'bold',
       color: '#fff4cf', backgroundColor: '#80551b',
-      padding: { x: 22, y: 13 }, align: 'center'
+      padding: { x: 14, y: 8 }, align: 'center'
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     upgradeButton.on('pointerdown', () => this.upgradeTower(tower));
 
-    const hint = this.add.text(640, 713, 'Нажмите на башню ещё раз или ✕, чтобы закрыть', {
-      fontFamily: 'Arial', fontSize: '12px', color: '#aab6c8'
-    }).setOrigin(0.5);
-    shade.on('pointerdown', () => this.closeTowerSettings());
-    ui.add([shade, panel, title, close, stats, targetLabel, targetButton, upgradeButton, hint]);
+    ui.add([panel, title, close, stats, targetLabel, targetButton, upgradeButton]);
     ui.setData('stats', stats);
     ui.setData('targetButton', targetButton);
     ui.setData('upgradeButton', upgradeButton);
