@@ -583,7 +583,7 @@ export default class GameScene extends Phaser.Scene {
       `Радиус: ${cfg.range}`,
       `Интервал атаки: ${(cfg.fireRate / 1000).toFixed(2)} сек.`,
       `Скорость снаряда: ${cfg.projectileSpeed}`
-    ].join('\\n'));
+    ].join('\n'));
     targetButton.setText(tower.targetMode === 'first'
       ? 'Первая цель · ближе к выходу'
       : 'Последняя цель · дальше от выхода');
