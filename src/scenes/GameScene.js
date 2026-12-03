@@ -494,46 +494,71 @@ export default class GameScene extends Phaser.Scene {
   updateCatArcher(tower, target, time) {
     if (!tower.sprite.active) return;
     tower.target = target;
+
+    if (target) {
+      const direction = catTowerDirectionIndex(target.x - tower.x, (target.y - 15) - tower.y);
+      if (direction !== tower.directionIndex) {
+        tower.directionIndex = direction;
+        const state = tower.attackState || 'idle';
+        const current = tower.sprite.anims.currentFrame?.index ?? 0;
+        const frameCount = CAT_TOWER_ANIMS[state].frames;
+        const localFrame = current % frameCount;
+        this.playCatTowerAnimation(tower, state, direction, localFrame);
+      }
+    }
+
     if (!target) {
       if (tower.attackState === 'idle') this.playCatTowerAnimation(tower, 'idle', tower.directionIndex);
       return;
     }
 
-    const direction = catTowerDirectionIndex(target.x - tower.x, (target.y - 15) - tower.y);
-    if (direction !== tower.directionIndex) {
-      tower.directionIndex = direction;
-      const state = tower.attackState === 'idle' ? 'idle' : tower.attackState;
-      const current = tower.sprite.anims.currentFrame?.index ?? 0;
-      const frameCount = CAT_TOWER_ANIMS[state].frames;
-      const localFrame = current % frameCount;
-      this.playCatTowerAnimation(tower, state, direction, localFrame);
-    }
-
     if (tower.attackState === 'idle' && time - tower.lastShotTime >= tower.cfg.fireRate) {
       tower.lastShotTime = time;
-      tower.attackState = 'draw';
-      this.playCatTowerAnimation(tower, 'draw', tower.directionIndex);
-      tower.sprite.once('animationcomplete', () => {
-        if (!tower.sprite.active || !tower.target) {
+      this.startCatArcherAttack(tower);
+    }
+  }
+
+  startCatArcherAttack(tower) {
+    if (!tower.sprite.active || !tower.target || tower.attackState !== 'idle') return;
+    tower.attackState = 'draw';
+    this.playCatTowerAnimation(tower, 'draw', tower.directionIndex);
+    // Use explicit state timers rather than animationcomplete: changing aim rows
+    // while tracking a moving enemy can restart a one-shot animation and suppress
+    // Phaser's animationcomplete event.
+    tower.attackTimer?.remove(false);
+    tower.attackTimer = this.time.delayedCall(
+      (CAT_TOWER_ANIMS.draw.frames / CAT_TOWER_ANIMS.draw.fps) * 1000,
+      () => {
+        if (!tower.sprite.active) return;
+        if (!tower.target || tower.target.isDead) {
           tower.attackState = 'idle';
-          if (tower.sprite.active) this.playCatTowerAnimation(tower, 'idle', tower.directionIndex);
+          this.playCatTowerAnimation(tower, 'idle', tower.directionIndex);
           return;
         }
         tower.attackState = 'hold';
         this.playCatTowerAnimation(tower, 'hold', tower.directionIndex);
         tower.attackTimer = this.time.delayedCall(260, () => {
-          if (!tower.sprite.active || !tower.target) return;
-          tower.attackState = 'release';
-          this.playCatTowerAnimation(tower, 'release', tower.directionIndex);
-          this.spawnCatArrow(tower, tower.target, tower.directionIndex);
-          tower.sprite.once('animationcomplete', () => {
-            if (!tower.sprite.active) return;
+          if (!tower.sprite.active) return;
+          if (!tower.target || tower.target.isDead) {
             tower.attackState = 'idle';
             this.playCatTowerAnimation(tower, 'idle', tower.directionIndex);
-          });
+            return;
+          }
+          const shotTarget = tower.target;
+          tower.attackState = 'release';
+          this.playCatTowerAnimation(tower, 'release', tower.directionIndex);
+          this.spawnCatArrow(tower, shotTarget, tower.directionIndex);
+          tower.attackTimer = this.time.delayedCall(
+            (CAT_TOWER_ANIMS.release.frames / CAT_TOWER_ANIMS.release.fps) * 1000,
+            () => {
+              if (!tower.sprite.active) return;
+              tower.attackState = 'idle';
+              this.playCatTowerAnimation(tower, 'idle', tower.directionIndex);
+            }
+          );
         });
-      });
-    }
+      }
+    );
   }
 
   playCatTowerAnimation(tower, state, directionIndex, startFrame = 0) {
