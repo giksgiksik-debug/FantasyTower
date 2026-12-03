@@ -229,6 +229,7 @@ export default class GameScene extends Phaser.Scene {
   updateHud() {
     this.hpText?.setText(`${Math.max(0, this.castleHp)}/${this.maxCastleHp}`);
     this.manaText?.setText(String(this.mana));
+    this.manaGainText?.setText(`Мана: ${this.mana}`);
     this.goldText?.setText(String(this.gold));
     this.refreshCardStates();
     this.refreshSpellButton();
