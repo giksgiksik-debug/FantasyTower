@@ -165,6 +165,11 @@ export default class GameScene extends Phaser.Scene {
         this.fireTower(tower, target);
       }
     }
+
+    // gameLayer is a Container: changing child depth alone does not guarantee
+    // visual Y-sorting. Re-sort its children so moving enemies pass behind
+    // objects whose ground-contact point is farther down the isometric map.
+    this.gameLayer?.sort('depth');
   }
 
   createTopHud() {
@@ -474,9 +479,9 @@ export default class GameScene extends Phaser.Scene {
     pad.glow.setVisible(false);
     pad.ring.setVisible(false);
     const isCatArcher = cfg.id === 'archer';
-    // Sort the cat by the ground contact point at the bottom of its sprite.
-    // Enemies use their ground position (container.y) as the same depth reference.
-    const catGroundDepth = pad.y + 8 + (224 * (1 - 0.7768) * 0.78);
+    // Sort by the sprite's actual ground-contact point (its configured origin).
+    // Enemies use their container.y as the corresponding ground reference.
+    const catGroundDepth = pad.y + 8 + (224 * 0.78 * 0.7768);
     const sprite = isCatArcher
       ? this.add.sprite(pad.x, pad.y + 8, 'cat_tower_idle', 0)
           .setOrigin(0.4866, 0.7768).setScale(0.78).setDepth(catGroundDepth)
