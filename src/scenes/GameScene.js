@@ -584,17 +584,28 @@ export default class GameScene extends Phaser.Scene {
     this.gameLayer.add(arrow);
     const startX = arrow.x;
     const startY = arrow.y;
-    const endX = target.x;
-    const endY = target.y - 18;
-    const flightTime = Math.max(90,
-      Phaser.Math.Distance.Between(startX, startY, endX, endY) /
-      tower.cfg.projectileSpeed * 1000);
+    const initialDistance = Phaser.Math.Distance.Between(startX, startY, target.x, target.y - 18);
+    const flightTime = Math.max(90, initialDistance / tower.cfg.projectileSpeed * 1000);
     this.tweens.add({
-      targets: arrow, x: endX, y: endY, duration: flightTime, ease: 'Linear',
-      onUpdate: () => arrow.setDepth(arrow.y + 120),
+      targets: arrow,
+      // Home in on the live enemy position instead of the position it occupied
+      // when the arrow was released. This prevents fast rats from outrunning shots.
+      duration: flightTime,
+      ease: 'Linear',
+      onUpdate: (tween) => {
+        if (!target.active || target.isDead) return;
+        const progress = tween.progress;
+        const aimX = target.x;
+        const aimY = target.y - 18;
+        arrow.setPosition(
+          Phaser.Math.Linear(startX, aimX, progress),
+          Phaser.Math.Linear(startY, aimY, progress)
+        );
+        arrow.setDepth(arrow.y + 120);
+      },
       onComplete: () => {
-        const hitX = arrow.x;
-        const hitY = arrow.y;
+        const hitX = target.active ? target.x : arrow.x;
+        const hitY = target.active ? target.y - 18 : arrow.y;
         arrow.destroy();
         if (target.active && !target.isDead) {
           this.onProjectileImpact(tower.cfg, target, hitX, hitY);
