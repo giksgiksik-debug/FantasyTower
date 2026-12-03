@@ -451,15 +451,18 @@ export default class GameScene extends Phaser.Scene {
     const isCatArcher = cfg.id === 'archer';
     // Sort by the sprite's actual ground-contact point (its configured origin).
     // Enemies use their container.y as the corresponding ground reference.
-    const catGroundDepth = pad.y + 8 + (224 * 0.78 * 0.7768);
+    // Reduce every tower's final display size by 10% while keeping the
+    // same ground anchor and depth-sorting behavior.
+    const towerScale = isCatArcher ? 0.702 : 0.414;
+    const catGroundDepth = pad.y + 8 + (224 * towerScale * 0.7768);
     const sprite = isCatArcher
       ? this.add.sprite(pad.x, pad.y + 8, 'cat_tower_idle', 0)
-          .setOrigin(0.4866, 0.7768).setScale(0.78).setDepth(catGroundDepth)
+          .setOrigin(0.4866, 0.7768).setScale(towerScale).setDepth(catGroundDepth)
       : this.add.sprite(pad.x, pad.y + 8, 'game-atlas', cfg.frame)
           .setOrigin(0.5, 0.85).setScale(0.1).setDepth(pad.y + 10);
     this.gameLayer.add(sprite);
-    this.tweens.add({ targets: sprite, scaleX: isCatArcher ? 0.78 : 0.46,
-      scaleY: isCatArcher ? 0.78 : 0.46,
+    this.tweens.add({ targets: sprite, scaleX: isCatArcher ? towerScale : 0.414,
+      scaleY: isCatArcher ? towerScale : 0.414,
       duration: 240, ease: 'Back.easeOut' });
     const tower = {
       x: pad.x, y: pad.y - 18, cfg: { ...cfg }, baseCfg: { ...cfg }, sprite,
