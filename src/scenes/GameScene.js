@@ -453,7 +453,7 @@ export default class GameScene extends Phaser.Scene {
     // Enemies use their container.y as the corresponding ground reference.
     // Reduce every tower's final display size by 10% while keeping the
     // same ground anchor and depth-sorting behavior.
-    const towerScale = isCatArcher ? 0.702 : 0.414;
+    const towerScale = isCatArcher ? 0.5967 : 0.3519;
     const catGroundDepth = pad.y + 8 + (224 * towerScale * 0.7768);
     const sprite = isCatArcher
       ? this.add.sprite(pad.x, pad.y + 8, 'cat_tower_idle', 0)
@@ -461,8 +461,8 @@ export default class GameScene extends Phaser.Scene {
       : this.add.sprite(pad.x, pad.y + 8, 'game-atlas', cfg.frame)
           .setOrigin(0.5, 0.85).setScale(0.1).setDepth(pad.y + 10);
     this.gameLayer.add(sprite);
-    this.tweens.add({ targets: sprite, scaleX: isCatArcher ? towerScale : 0.414,
-      scaleY: isCatArcher ? towerScale : 0.414,
+    this.tweens.add({ targets: sprite, scaleX: isCatArcher ? towerScale : 0.3519,
+      scaleY: isCatArcher ? towerScale : 0.3519,
       duration: 240, ease: 'Back.easeOut' });
     const tower = {
       x: pad.x, y: pad.y - 18, cfg: { ...cfg }, baseCfg: { ...cfg }, sprite,
