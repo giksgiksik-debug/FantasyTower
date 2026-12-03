@@ -550,10 +550,10 @@ export default class GameScene extends Phaser.Scene {
     close.on('pointerdown', () => this.closeTowerSettings());
 
     const stats = this.add.text(14, 46, '', {
-      fontFamily: 'Arial', fontSize: '14px', color: '#f4ead2',
-      lineSpacing: 4
+      fontFamily: 'Arial', fontSize: '13px', color: '#f4ead2',
+      lineSpacing: 2
     });
-    const targetLabel = this.add.text(14, 142, 'ПРИОРИТЕТ ЦЕЛИ', {
+    const targetLabel = this.add.text(14, 136, 'ПРИОРИТЕТ ЦЕЛИ', {
       fontFamily: 'Arial', fontSize: '12px', fontStyle: 'bold', color: '#a9c7e8'
     });
     const targetButton = this.add.text(width / 2, 174, '', {
