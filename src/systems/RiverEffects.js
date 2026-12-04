@@ -4,81 +4,157 @@ const WATER_OUTER = 0x167fae;
 const WATER_INNER = 0x42c8ef;
 const GLINT_COLOR = 0xd9fbff;
 
-// All geometry is sampled directly from the authored river centerline.
-// No random perpendicular displacement is applied: every glint stays on its segment.
+const MAX_GLINTS = 14;
+const SPAWN_DELAY_MIN = 120;
+const SPAWN_DELAY_MAX = 900;
+const LIFE_MIN = 500;
+const LIFE_MAX = 1500;
+
 export default class RiverEffects {
   constructor(scene, segments = []) {
     this.scene = scene;
+    this.destroyed = false;
+    this.curves = [];
+    this.glints = new Set();
+    this.spawnTimer = null;
+
     this.graphics = scene.add.graphics().setDepth(-4);
     scene.gameLayer.add(this.graphics);
-    this.glints = [];
-    this.drawWaterLines(segments);
-    this.createGlints(segments);
+
+    this.prepareSegments(segments);
+    this.drawWaterLines();
+    this.scheduleNextGlint(180);
   }
 
-  drawWaterLines(segments) {
+  prepareSegments(segments) {
     for (const points of segments) {
       if (!Array.isArray(points) || points.length < 2) continue;
-      const curve = new Phaser.Curves.Spline(points.flatMap(point => [point.x, point.y]));
-      this.graphics.lineStyle(13, WATER_OUTER, 0.22);
-      curve.draw(this.graphics, Math.max(80, points.length * 36));
-      this.graphics.lineStyle(5, WATER_INNER, 0.24);
-      curve.draw(this.graphics, Math.max(80, points.length * 36));
+
+      const curve = new Phaser.Curves.Spline(
+        points.flatMap(point => [point.x, point.y])
+      );
+      const length = curve.getLength();
+      if (length <= 0) continue;
+
+      this.curves.push({ curve, length });
     }
   }
 
-  createGlints(segments) {
-    segments.forEach((points, segmentIndex) => {
-      if (!Array.isArray(points) || points.length < 2) return;
-      const curve = new Phaser.Curves.Spline(points.flatMap(point => [point.x, point.y]));
-      const length = curve.getLength();
-      const count = Phaser.Math.Clamp(Math.round(length / 115), 2, 7);
+  drawWaterLines() {
+    for (const { curve, length } of this.curves) {
+      const samples = Math.max(80, Math.round(length / 3));
+      this.graphics.lineStyle(13, WATER_OUTER, 0.22);
+      curve.draw(this.graphics, samples);
+      this.graphics.lineStyle(5, WATER_INNER, 0.24);
+      curve.draw(this.graphics, samples);
+    }
+  }
 
-      for (let index = 0; index < count; index += 1) {
-        const progress = { t: index / count };
-        const point = curve.getPoint(progress.t);
-        const radius = index % 3 === 0 ? 3.2 : 2.1;
-        const glint = this.scene.add.circle(point.x, point.y, radius, GLINT_COLOR, 0.82)
-          .setStrokeStyle(1, 0xffffff, 0.72)
-          .setDepth(point.y + 1);
-        this.scene.gameLayer.add(glint);
+  chooseCurve() {
+    const totalLength = this.curves.reduce((sum, item) => sum + item.length, 0);
+    if (totalLength <= 0) return null;
 
-        const tween = this.scene.tweens.add({
-          targets: progress,
-          t: progress.t + 1,
-          duration: Phaser.Math.Clamp(length * 95, 6500, 18000),
-          ease: 'Linear',
-          repeat: -1,
-          onUpdate: () => {
-            if (!glint.active) return;
-            const position = curve.getPoint(progress.t % 1);
-            glint.setPosition(position.x, position.y);
-            glint.setDepth(position.y + 1);
-          }
-        });
+    let pick = Math.random() * totalLength;
+    for (const item of this.curves) {
+      pick -= item.length;
+      if (pick <= 0) return item;
+    }
+    return this.curves[this.curves.length - 1];
+  }
 
-        this.glints.push({ object: glint, tween, segmentIndex });
-        this.scene.tweens.add({
-          targets: glint,
-          alpha: { from: 0.28, to: 0.95 },
-          scale: { from: 0.72, to: 1.12 },
-          duration: 700 + index * 95,
-          yoyo: true,
-          repeat: -1,
-          ease: 'Sine.easeInOut',
-          delay: index * 170
-        });
-      }
+  scheduleNextGlint(delay = Phaser.Math.Between(SPAWN_DELAY_MIN, SPAWN_DELAY_MAX)) {
+    if (this.destroyed || !this.curves.length) return;
+
+    this.spawnTimer = this.scene.time.delayedCall(delay, () => {
+      this.spawnTimer = null;
+      if (this.destroyed) return;
+
+      if (this.glints.size < MAX_GLINTS) this.spawnGlint();
+      this.scheduleNextGlint();
     });
   }
 
+  spawnGlint() {
+    const selected = this.chooseCurve();
+    if (!selected) return;
+
+    // Every highlight is placed on its authored spline; no sideways scatter is added.
+    const startT = Phaser.Math.FloatBetween(0.025, 0.975);
+    const point = selected.curve.getPoint(startT);
+    const tangent = selected.curve.getTangent(startT);
+    const angle = Math.atan2(tangent.y, tangent.x);
+    const life = Phaser.Math.Between(LIFE_MIN, LIFE_MAX);
+    const peakAlpha = Phaser.Math.FloatBetween(0.55, 0.95);
+    const isStreak = Math.random() < 0.28;
+
+    const glint = this.scene.add.ellipse(
+      point.x,
+      point.y,
+      isStreak ? Phaser.Math.FloatBetween(7, 13) : Phaser.Math.FloatBetween(2.5, 5),
+      isStreak ? Phaser.Math.FloatBetween(1.5, 2.5) : Phaser.Math.FloatBetween(2, 4),
+      GLINT_COLOR,
+      0
+    );
+    glint.setRotation(angle).setDepth(point.y + 1);
+    this.scene.gameLayer.add(glint);
+
+    const effect = { object: glint, tweens: [], progress: { t: startT } };
+    this.glints.add(effect);
+
+    // Most highlights drift a short distance along the same river segment.
+    if (Math.random() < 0.72) {
+      const direction = startT > 0.88 ? -1 : (startT < 0.12 ? 1 : (Math.random() < 0.5 ? -1 : 1));
+      const travel = Phaser.Math.FloatBetween(0.012, 0.045) * direction;
+      const endT = Phaser.Math.Clamp(startT + travel, 0.01, 0.99);
+
+      effect.tweens.push(this.scene.tweens.add({
+        targets: effect.progress,
+        t: endT,
+        duration: life,
+        ease: 'Sine.easeInOut',
+        onUpdate: () => {
+          if (this.destroyed || !glint.active) return;
+          const nextPoint = selected.curve.getPoint(effect.progress.t);
+          const nextTangent = selected.curve.getTangent(effect.progress.t);
+          glint.setPosition(nextPoint.x, nextPoint.y);
+          glint.setRotation(Math.atan2(nextTangent.y, nextTangent.x));
+          glint.setDepth(nextPoint.y + 1);
+        }
+      }));
+    }
+
+    effect.tweens.push(this.scene.tweens.add({
+      targets: glint,
+      alpha: peakAlpha,
+      scaleX: Phaser.Math.FloatBetween(0.85, 1.3),
+      scaleY: Phaser.Math.FloatBetween(0.85, 1.25),
+      duration: Math.round(life / 2),
+      yoyo: true,
+      ease: 'Sine.easeInOut',
+      onComplete: () => this.removeGlint(effect)
+    }));
+  }
+
+  removeGlint(effect) {
+    if (!this.glints.has(effect)) return;
+    effect.tweens.forEach(tween => tween?.stop());
+    if (effect.object?.active) effect.object.destroy();
+    this.glints.delete(effect);
+  }
+
   destroy() {
-    this.glints.forEach(({ object, tween }) => {
-      tween?.stop();
-      if (object?.active) object.destroy();
-    });
-    this.glints = [];
+    this.destroyed = true;
+    this.spawnTimer?.remove(false);
+    this.spawnTimer = null;
+
+    for (const effect of this.glints) {
+      effect.tweens.forEach(tween => tween?.stop());
+      if (effect.object?.active) effect.object.destroy();
+    }
+    this.glints.clear();
+
     this.graphics?.destroy();
     this.graphics = null;
+    this.curves = [];
   }
 }
