@@ -6,16 +6,17 @@ const MAP_HEIGHT = 720;
 const TOOLBAR_Y = 10;
 const TOOLBAR_H = 44;
 const BUTTONS = [
-  { id: 'road', label: 'ДОРОГА', width: 112 },
-  { id: 'river', label: 'РЕКА', width: 88 },
-  { id: 'pads', label: 'БАШНИ', width: 104 },
-  { id: 'undo', label: 'ОТМЕНИТЬ', width: 116 },
-  { id: 'delete', label: 'УДАЛИТЬ', width: 104 },
-  { id: 'clear', label: 'ОЧИСТИТЬ', width: 112 },
-  { id: 'save', label: 'СОХРАНИТЬ', width: 126 },
-  { id: 'export', label: 'ЭКСПОРТ JSON', width: 146 },
-  { id: 'clearAll', label: 'СБРОСИТЬ ВСЁ', width: 132 },
-  { id: 'play', label: 'В ИГРУ', width: 104 }
+  { id: 'road', label: 'ДОРОГА', width: 96 },
+  { id: 'river', label: 'РЕКА', width: 72 },
+  { id: 'newRiverSegment', label: '+ УЧАСТОК', width: 124 },
+  { id: 'pads', label: 'БАШНИ', width: 88 },
+  { id: 'undo', label: 'ОТМЕНИТЬ', width: 92 },
+  { id: 'delete', label: 'УДАЛИТЬ', width: 90 },
+  { id: 'clear', label: 'ОЧИСТИТЬ', width: 90 },
+  { id: 'save', label: 'СОХРАНИТЬ', width: 100 },
+  { id: 'export', label: 'ЭКСПОРТ JSON', width: 120 },
+  { id: 'clearAll', label: 'СБРОСИТЬ ВСЁ', width: 110 },
+  { id: 'play', label: 'В ИГРУ', width: 84 }
 ];
 const TAP_SLOP = 8;
 
@@ -24,7 +25,10 @@ export default class MapEditor {
     this.scene = scene;
     this.onSave = onSave;
     this.mode = 'road';
-    this.riverPoints = (initialConfig.riverPoints || []).map(point => ({ ...point }));
+    this.riverSegments = Array.isArray(initialConfig.riverSegments)
+      ? initialConfig.riverSegments.map(segment => segment.map(point => ({ ...point })))
+      : ((initialConfig.riverPoints || []).length ? [[...initialConfig.riverPoints.map(point => ({ ...point }))]] : []);
+    this.activeRiverSegment = Math.max(0, this.riverSegments.length - 1);
     this.roadPoints = (initialConfig.roadPoints || []).map(point => ({ ...point }));
     this.towerPads = (initialConfig.towerPads || []).map(point => ({ ...point }));
     this.selectedIndex = -1;
@@ -60,7 +64,10 @@ export default class MapEditor {
 
   get points() {
     if (this.mode === 'road') return this.roadPoints;
-    if (this.mode === 'river') return this.riverPoints;
+    if (this.mode === 'river') {
+      if (!this.riverSegments[this.activeRiverSegment]) this.riverSegments[this.activeRiverSegment] = [];
+      return this.riverSegments[this.activeRiverSegment];
+    }
     return this.towerPads;
   }
 
@@ -111,7 +118,16 @@ export default class MapEditor {
   activate(id) {
     if (id === 'road' || id === 'river' || id === 'pads') {
       this.mode = id;
+      if (id === 'river' && this.riverSegments.length) {
+        this.activeRiverSegment = this.riverSegments.length - 1;
+      }
       this.selectedIndex = -1;
+    } else if (id === 'newRiverSegment') {
+      this.mode = 'river';
+      this.riverSegments.push([]);
+      this.activeRiverSegment = this.riverSegments.length - 1;
+      this.selectedIndex = -1;
+      this.showStatus(`Начат участок реки №${this.activeRiverSegment + 1}`);
     } else if (id === 'undo') {
       if (this.points.length) this.points.pop();
       this.selectedIndex = -1;
@@ -122,18 +138,19 @@ export default class MapEditor {
       this.points.length = 0;
       this.selectedIndex = -1;
     } else if (id === 'save') {
-      const config = saveMapConfig({ roadPoints: this.roadPoints, riverPoints: this.riverPoints, towerPads: this.towerPads });
+      const config = saveMapConfig({ roadPoints: this.roadPoints, riverSegments: this.riverSegments, towerPads: this.towerPads });
       this.onSave?.(config);
       this.showStatus('Координаты сохранены');
     } else if (id === 'export') {
       this.exportJson();
     } else if (id === 'clearAll') {
       this.roadPoints = [];
-      this.riverPoints = [];
+      this.riverSegments = [];
+      this.activeRiverSegment = 0;
       this.towerPads = [];
       this.selectedIndex = -1;
       this.gesture = null;
-      const config = saveMapConfig({ roadPoints: [], riverPoints: [], towerPads: [] });
+      const config = saveMapConfig({ roadPoints: [], riverSegments: [], towerPads: [] });
       this.onSave?.(config);
       this.showStatus('Все старые точки удалены');
     } else if (id === 'play') {
@@ -275,7 +292,7 @@ export default class MapEditor {
   }
 
   exportJson() {
-    const json = JSON.stringify({ roadPoints: this.roadPoints, riverPoints: this.riverPoints, towerPads: this.towerPads }, null, 2);
+    const json = JSON.stringify({ roadPoints: this.roadPoints, riverSegments: this.riverSegments, towerPads: this.towerPads }, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
@@ -295,13 +312,20 @@ export default class MapEditor {
     this.markers.forEach(marker => marker.destroy());
     this.markers = [];
     this.graphics.clear();
-    if (this.riverPoints.length >= 2) {
-      const riverLine = new Phaser.Curves.Spline(this.riverPoints.flatMap(point => [point.x, point.y]));
-      this.graphics.lineStyle(20, 0x39cfff, 0.28);
-      riverLine.draw(this.graphics, 320);
-      this.graphics.lineStyle(8, 0x8deaff, 0.78);
-      riverLine.draw(this.graphics, 320);
-    }
+    this.riverSegments.forEach((segment, segmentIndex) => {
+      if (segment.length >= 2) {
+        const riverLine = new Phaser.Curves.Spline(segment.flatMap(point => [point.x, point.y]));
+        this.graphics.lineStyle(20, 0x39cfff, 0.28);
+        riverLine.draw(this.graphics, 320);
+        this.graphics.lineStyle(8, 0x8deaff, 0.78);
+        riverLine.draw(this.graphics, 320);
+      }
+      segment.forEach((point, index) => {
+        const selected = this.mode === 'river' &&
+          segmentIndex === this.activeRiverSegment && index === this.selectedIndex;
+        this.drawMarker(point, index + 1, 0x39cfff, selected, false);
+      });
+    });
     if (this.roadPoints.length >= 2) {
       const flat = this.roadPoints.flatMap(point => [point.x, point.y]);
       this.graphics.lineStyle(12, 0x00e879, 0.28);
@@ -309,8 +333,6 @@ export default class MapEditor {
       this.graphics.lineStyle(5, 0x9dffcf, 0.98);
       new Phaser.Curves.Spline(flat).draw(this.graphics, 320);
     }
-    this.riverPoints.forEach((point, index) =>
-      this.drawMarker(point, index, 0x39cfff, this.mode === 'river' && index === this.selectedIndex, false));
     this.roadPoints.forEach((point, index) =>
       this.drawMarker(point, index, 0xffd34e, this.mode === 'road' && index === this.selectedIndex, false));
     this.towerPads.forEach((point, index) =>
@@ -324,7 +346,9 @@ export default class MapEditor {
       control.label.setColor(active ? '#caffd7' : '#ffffff');
     });
     const help = 'тап — добавить точку · перетаскивание точки — переместить · свайп по пустому месту — двигать карту · pinch — масштаб';
-    const modeLabel = this.mode === 'road' ? 'ДОРОГА' : this.mode === 'river' ? 'РЕКА' : 'БАШНИ';
+    const modeLabel = this.mode === 'road' ? 'ДОРОГА' : this.mode === 'river'
+      ? `РЕКА · УЧАСТОК ${this.activeRiverSegment + 1}/${this.riverSegments.length}`
+      : 'БАШНИ';
     this.infoText?.setText(`${modeLabel} · ${help} ${Math.round(this.zoom * 100)}%`);
   }
 
