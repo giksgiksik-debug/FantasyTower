@@ -237,10 +237,10 @@ export default class GameScene extends Phaser.Scene {
 
   createTowerPads() {
     this.mapConfig.towerPads.forEach((point, index) => {
-      // Use the approved inactive stone placement marker from the shared atlas.
-      const marker = addSprite(this, 'sprite_11', point.x, point.y, {
-        scale: 0.3, depth: point.y - 2
-      });
+      // The supplied transparent platform art has separate inactive/active states.
+      const marker = this.add.image(point.x, point.y, 'tower-pad-inactive')
+        .setDisplaySize(142, 142)
+        .setDepth(point.y - 2);
       const glow = this.add.ellipse(point.x, point.y + 4, 112, 72)
         .setFillStyle(0x35ff91, 0.2)
         .setStrokeStyle(2, 0x9dffbd, 0.65)
@@ -431,8 +431,9 @@ export default class GameScene extends Phaser.Scene {
     const showActivePads = Boolean(this.selectedTowerKey);
     this.pads.forEach((pad) => {
       const active = showActivePads && !pad.occupied;
-      pad.glow.setVisible(active);
-      pad.ring.setVisible(active);
+      pad.marker.setTexture(active ? 'tower-pad-active' : 'tower-pad-inactive');
+      pad.glow.setVisible(false);
+      pad.ring.setVisible(false);
     });
   }
 
