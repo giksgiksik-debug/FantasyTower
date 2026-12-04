@@ -7,6 +7,8 @@ export default class BootScene extends Phaser.Scene {
 
   preload() {
     this.load.image('world-map', '/assets/maps/world-map-new.webp');
+    this.load.image('tower-pad-inactive', '/assets/tower-pads/tower_pad_inactive.png');
+    this.load.image('tower-pad-active', '/assets/tower-pads/tower_pad_active.png');
     this.load.atlas('game-atlas', '/assets/phaser-assets/atlas.png', '/assets/phaser-assets/atlas.json');
     this.load.json('eraser-runtime-manifest', '/assets/eraser/runtime-manifest.json');
     loadCatTowerAssets(this);
