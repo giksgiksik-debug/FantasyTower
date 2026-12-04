@@ -185,6 +185,16 @@ export default class RiverEffects {
     const peakAlpha = Phaser.Math.FloatBetween(0.7, 1);
     const progress = { value: 0 };
 
+    // Each moving glint gets its own random visible window along the segment.
+    const appearStart = Phaser.Math.FloatBetween(0.02, 0.28);
+    const appearEnd = Math.min(0.55, appearStart + Phaser.Math.FloatBetween(0.08, 0.2));
+    const disappearStart = Phaser.Math.FloatBetween(
+      Math.max(0.62, appearEnd + 0.12), 0.9
+    );
+    const disappearEnd = Phaser.Math.FloatBetween(
+      Math.max(0.94, disappearStart + 0.06), 1
+    );
+
     const glint = this.scene.add.ellipse(
       start.x, start.y, size * Phaser.Math.FloatBetween(2, 3), size,
       0xffffff, 1
@@ -211,12 +221,17 @@ export default class RiverEffects {
         glint.setRotation(point.angle);
         glint.setDepth(point.y + 21);
 
-        // Fade in, remain visible briefly, then fade out along the path.
+        // Fade in and out at independently randomized points during the trip.
         const p = progress.value;
-        const envelope = p < 0.18
-          ? p / 0.18
-          : p > 0.72 ? (1 - p) / 0.28 : 1;
-        glint.setAlpha(Math.max(0, envelope) * peakAlpha);
+        let envelope = 0;
+        if (p >= appearStart && p < appearEnd) {
+          envelope = (p - appearStart) / (appearEnd - appearStart);
+        } else if (p >= appearEnd && p <= disappearStart) {
+          envelope = 1;
+        } else if (p > disappearStart && p <= disappearEnd) {
+          envelope = 1 - (p - disappearStart) / (disappearEnd - disappearStart);
+        }
+        glint.setAlpha(Phaser.Math.Clamp(envelope, 0, 1) * peakAlpha);
       },
       onComplete: () => this.removeMovingGlint(effect)
     });
