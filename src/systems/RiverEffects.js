@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 
-const MAX_GLINTS = 14;
-const SPAWN_DELAY_MIN = 180;
-const SPAWN_DELAY_MAX = 650;
-const LIFE_MIN = 700;
-const LIFE_MAX = 1500;
+const MAX_GLINTS = 28;
+const SPAWN_DELAY_MIN = 70;
+const SPAWN_DELAY_MAX = 240;
+const LIFE_MIN = 600;
+const LIFE_MAX = 1300;
 
 export default class RiverEffects {
   constructor(scene, segments = []) {
@@ -18,7 +18,7 @@ export default class RiverEffects {
 
     if (this.segments.length) {
       // Start with several visible sparkles so the effect is immediately apparent.
-      for (let i = 0; i < 5; i += 1) this.spawnGlint();
+      for (let i = 0; i < 10; i += 1) this.spawnGlint();
       this.scheduleNextGlint();
     } else {
       console.warn('[RiverEffects] No usable river points received', segments);
@@ -63,7 +63,11 @@ export default class RiverEffects {
       () => {
         this.spawnTimer = null;
         if (this.destroyed) return;
-        if (this.glints.size < MAX_GLINTS) this.spawnGlint();
+        // Sometimes create a pair at once, with a fresh random segment and edge for each.
+        const burstCount = Phaser.Math.Between(1, 2);
+        for (let i = 0; i < burstCount && this.glints.size < MAX_GLINTS; i += 1) {
+          this.spawnGlint();
+        }
         this.scheduleNextGlint();
       }
     );
