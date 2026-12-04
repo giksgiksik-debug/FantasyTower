@@ -312,19 +312,32 @@ export default class MapEditor {
   }
 
   drawMarker(point, index, color, selected, isPad) {
-    this.graphics.lineStyle(selected ? 4 : 2, selected ? 0xffffff : color, 1);
-    this.graphics.fillStyle(color, selected ? 0.72 : 0.32);
     if (isPad) {
-      this.graphics.fillEllipse(point.x, point.y, 82, 54);
-      this.graphics.strokeEllipse(point.x, point.y, 82, 54);
+      // Match the gameplay platform exactly: same texture, 72x72 display size,
+      // and the same center anchor used by GameScene.createTowerPads().
+      const platform = this.scene.add.image(
+        point.x, point.y, selected ? 'tower-pad-active' : 'tower-pad-inactive'
+      ).setDisplaySize(72, 72).setAlpha(0.9).setDepth(2601);
+      this.scene.gameLayer.add(platform);
+      this.markers.push(platform);
+
+      if (selected) {
+        this.graphics.lineStyle(2, 0xffffff, 0.95);
+        this.graphics.strokeRect(point.x - 37, point.y - 37, 74, 74);
+      }
     } else {
+      this.graphics.lineStyle(selected ? 4 : 2, selected ? 0xffffff : color, 1);
+      this.graphics.fillStyle(color, selected ? 0.72 : 0.32);
       this.graphics.fillCircle(point.x, point.y, selected ? 11 : 8);
       this.graphics.strokeCircle(point.x, point.y, selected ? 17 : 12);
     }
-    const marker = this.scene.add.text(point.x, point.y - (isPad ? 34 : 24), String(index + 1), {
-      fontFamily: 'Arial, sans-serif', fontSize: '15px', fontStyle: 'bold',
-      color: '#ffffff', stroke: '#111827', strokeThickness: 4
-    }).setOrigin(0.5).setDepth(2700);
+
+    const marker = this.scene.add.text(
+      point.x, point.y - (isPad ? 46 : 24), String(index + 1), {
+        fontFamily: 'Arial, sans-serif', fontSize: '15px', fontStyle: 'bold',
+        color: '#ffffff', stroke: '#111827', strokeThickness: 4
+      }
+    ).setOrigin(0.5).setDepth(2700);
     this.scene.gameLayer.add(marker);
     this.markers.push(marker);
   }
