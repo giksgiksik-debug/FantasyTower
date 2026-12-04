@@ -125,14 +125,13 @@ export default class RiverEffects {
     const point = this.getRandomRiverPosition();
     if (!point) return;
 
-    const width = Phaser.Math.Between(7, 15);
-    const height = Phaser.Math.Between(3, 7);
+    const radius = Phaser.Math.FloatBetween(1.2, 2.1);
     const peakAlpha = Phaser.Math.FloatBetween(0.65, 1);
     const life = Phaser.Math.Between(LIFE_MIN, LIFE_MAX);
 
-    const glint = this.scene.add.ellipse(point.x, point.y, width, height, 0xffffff, 1);
+    const glint = this.scene.add.circle(point.x, point.y, radius, 0xffffff, 1);
     glint.setAlpha(0);
-    glint.setScale(0.55);
+    glint.setScale(0.7);
     glint.setDepth(point.y + 20);
     this.scene.gameLayer.add(glint);
 
@@ -181,7 +180,7 @@ export default class RiverEffects {
     const speed = Phaser.Math.FloatBetween(MOVING_SPEED_MIN, MOVING_SPEED_MAX);
     const travel = segment.totalLength;
     const start = this.getPointOnSegment(segment, startDistance);
-    const size = Phaser.Math.Between(3, 5);
+    const radius = Phaser.Math.FloatBetween(1.4, 2.1);
     const peakAlpha = Phaser.Math.FloatBetween(0.7, 1);
     const progress = { value: 0 };
 
@@ -195,12 +194,8 @@ export default class RiverEffects {
       Math.max(0.94, disappearStart + 0.06), 1
     );
 
-    const glint = this.scene.add.ellipse(
-      start.x, start.y, size * Phaser.Math.FloatBetween(2, 3), size,
-      0xffffff, 1
-    );
+    const glint = this.scene.add.circle(start.x, start.y, radius, 0xffffff, 1);
     glint.setAlpha(0);
-    glint.setRotation(start.angle);
     glint.setDepth(start.y + 21);
     this.scene.gameLayer.add(glint);
 
@@ -218,7 +213,6 @@ export default class RiverEffects {
         const distance = Phaser.Math.Linear(startDistance, endDistance, progress.value);
         const point = this.getPointOnSegment(segment, distance);
         glint.setPosition(point.x, point.y);
-        glint.setRotation(point.angle);
         glint.setDepth(point.y + 21);
 
         // Fade in and out at independently randomized points during the trip.
