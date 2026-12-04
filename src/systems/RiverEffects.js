@@ -19,6 +19,7 @@ export default class RiverEffects {
     this.segments = [];
     this.glints = new Set();
     this.movingGlints = new Set();
+    this.nextMovingSegmentIndex = 0;
     this.spawnTimer = null;
     this.movingSpawnTimer = null;
 
@@ -168,22 +169,17 @@ export default class RiverEffects {
     if (this.destroyed || !this.scene.gameLayer ||
         this.movingGlints.size >= MAX_MOVING_GLINTS) return;
 
-    const segment = Phaser.Math.RND.pick(this.segments);
-    if (!segment || segment.totalLength < 30) return;
+    // Visit segments in their authored order. Every glint travels strictly
+    // from the first point to the last point of its selected segment.
+    const segmentIndex = this.nextMovingSegmentIndex % this.segments.length;
+    this.nextMovingSegmentIndex = (this.nextMovingSegmentIndex + 1) % this.segments.length;
+    const segment = this.segments[segmentIndex];
+    if (!segment || segment.totalLength < 2) return;
 
-    // Each moving glint follows one river segment, in either direction.
-    const direction = Math.random() < 0.5 ? 1 : -1;
-    const startDistance = direction > 0
-      ? Phaser.Math.FloatBetween(0.04, 0.62) * segment.totalLength
-      : Phaser.Math.FloatBetween(0.38, 0.96) * segment.totalLength;
+    const startDistance = 0;
+    const endDistance = segment.totalLength;
     const speed = Phaser.Math.FloatBetween(MOVING_SPEED_MIN, MOVING_SPEED_MAX);
-    const travel = Math.min(
-      Phaser.Math.FloatBetween(55, 115),
-      direction > 0 ? segment.totalLength - startDistance : startDistance
-    );
-    if (travel < 12) return;
-
-    const endDistance = startDistance + direction * travel;
+    const travel = segment.totalLength;
     const start = this.getPointOnSegment(segment, startDistance);
     const size = Phaser.Math.Between(3, 5);
     const peakAlpha = Phaser.Math.FloatBetween(0.7, 1);
