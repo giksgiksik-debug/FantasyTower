@@ -1,14 +1,10 @@
 import Phaser from 'phaser';
 
-const WATER_OUTER = 0x167fae;
-const WATER_INNER = 0x42c8ef;
-const GLINT_COLOR = 0xd9fbff;
-
-const MAX_GLINTS = 14;
-const SPAWN_DELAY_MIN = 180;
-const SPAWN_DELAY_MAX = 650;
-const LIFE_MIN = 650;
-const LIFE_MAX = 1450;
+const MAX_GLINTS = 18;
+const SPAWN_DELAY_MIN = 140;
+const SPAWN_DELAY_MAX = 420;
+const LIFE_MIN = 700;
+const LIFE_MAX = 1500;
 
 export default class RiverEffects {
   constructor(scene, segments = []) {
@@ -18,17 +14,19 @@ export default class RiverEffects {
     this.glints = new Set();
     this.spawnTimer = null;
 
-    this.graphics = scene.add.graphics();
-    this.graphics.setDepth(-4);
-    scene.gameLayer.add(this.graphics);
+    this.waterGraphics = scene.add.graphics();
+    this.waterGraphics.setDepth(5);
+    scene.gameLayer.add(this.waterGraphics);
 
     this.prepareSegments(segments);
     this.drawWaterLines();
 
-    // Show a first highlight immediately, then continue at random intervals.
+    // A visible marker is created immediately so the effect is not waiting for its first timer.
     if (this.curves.length) {
-      this.spawnGlint();
+      for (let i = 0; i < 5; i += 1) this.spawnGlint();
       this.scheduleNextGlint();
+    } else {
+      console.warn('[RiverEffects] No valid river segments received', segments);
     }
   }
 
@@ -37,46 +35,60 @@ export default class RiverEffects {
 
     for (const points of segments) {
       if (!Array.isArray(points)) continue;
-      const validPoints = points.filter(point =>
-        point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y))
+      const valid = points.filter(p =>
+        p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y))
       );
-      if (validPoints.length < 2) continue;
+      if (valid.length < 2) continue;
 
-      const curve = new Phaser.Curves.Spline(
-        validPoints.flatMap(point => [Number(point.x), Number(point.y)])
-      );
+      const curve = new Phaser.Curves.Spline(valid.map(p => [Number(p.x), Number(p.y)]));
       const length = curve.getLength();
-      if (!Number.isFinite(length) || length < 1) continue;
-
-      this.curves.push({ curve, length });
+      if (Number.isFinite(length) && length > 1) this.curves.push({ curve, length });
     }
+
+    console.info('[RiverEffects] Prepared river segments:', this.curves.length,
+      'total points:', this.curves.reduce((n, item) => n + item.curve.points.length, 0));
   }
 
   drawWaterLines() {
+    this.waterGraphics.clear();
+    this.waterGraphics.lineStyle(18, 0x00bfff, 0.5);
+
     for (const { curve, length } of this.curves) {
-      const samples = Math.max(80, Math.ceil(length / 3));
-      this.graphics.lineStyle(13, WATER_OUTER, 0.22);
-      curve.draw(this.graphics, samples);
-      this.graphics.lineStyle(5, WATER_INNER, 0.24);
-      curve.draw(this.graphics, samples);
+      const steps = Math.max(100, Math.ceil(length / 4));
+      let previous = curve.getPoint(0);
+      for (let i = 1; i <= steps; i += 1) {
+        const current = curve.getPoint(i / steps);
+        this.waterGraphics.lineBetween(previous.x, previous.y, current.x, current.y);
+        previous = current;
+      }
+    }
+
+    // Strong inner highlight makes it obvious whether the authored path is being rendered.
+    this.waterGraphics.lineStyle(5, 0x9af5ff, 0.95);
+    for (const { curve, length } of this.curves) {
+      const steps = Math.max(100, Math.ceil(length / 4));
+      let previous = curve.getPoint(0);
+      for (let i = 1; i <= steps; i += 1) {
+        const current = curve.getPoint(i / steps);
+        this.waterGraphics.lineBetween(previous.x, previous.y, current.x, current.y);
+        previous = current;
+      }
     }
   }
 
   chooseCurve() {
-    const totalLength = this.curves.reduce((sum, item) => sum + item.length, 0);
-    if (totalLength <= 0) return null;
-
-    let pick = Math.random() * totalLength;
+    const total = this.curves.reduce((sum, item) => sum + item.length, 0);
+    if (!total) return null;
+    let value = Math.random() * total;
     for (const item of this.curves) {
-      pick -= item.length;
-      if (pick <= 0) return item;
+      value -= item.length;
+      if (value <= 0) return item;
     }
     return this.curves[this.curves.length - 1];
   }
 
   scheduleNextGlint() {
     if (this.destroyed || !this.curves.length) return;
-
     this.spawnTimer = this.scene.time.delayedCall(
       Phaser.Math.Between(SPAWN_DELAY_MIN, SPAWN_DELAY_MAX),
       () => {
@@ -92,31 +104,28 @@ export default class RiverEffects {
     const selected = this.chooseCurve();
     if (!selected || this.destroyed) return;
 
-    // Sample directly on the authored centerline; never scatter sideways.
     const t = Phaser.Math.FloatBetween(0.02, 0.98);
     const point = selected.curve.getPoint(t);
     const tangent = selected.curve.getTangent(t);
-    const streak = Math.random() < 0.3;
-    const width = streak ? Phaser.Math.Between(8, 14) : Phaser.Math.Between(3, 5);
-    const height = streak ? 2 : Phaser.Math.Between(2, 4);
-    const angle = Math.atan2(tangent.y, tangent.x);
+    const isStreak = Math.random() < 0.35;
 
-    const glint = this.scene.add.ellipse(
-      point.x, point.y, width, height, GLINT_COLOR, 0.9
-    );
-    glint.setRotation(angle);
-    glint.setDepth(point.y + 2);
+    // Use a filled circle (oriented short streak) with a high-contrast core.
+    const glint = this.scene.add.circle(point.x, point.y, isStreak ? 4 : 5, 0xffffff, 1);
+    glint.setDepth(point.y + 20);
     this.scene.gameLayer.add(glint);
+
+    if (isStreak) {
+      glint.setScale(2.2, 0.55);
+      glint.setRotation(Math.atan2(tangent.y, tangent.x));
+    }
 
     const effect = { object: glint, tween: null };
     this.glints.add(effect);
-
-    // A single fade-out tween avoids depending on a yoyo cycle to remove the object.
     effect.tween = this.scene.tweens.add({
       targets: glint,
       alpha: 0,
-      scaleX: streak ? 0.55 : 0.25,
-      scaleY: 0.25,
+      scaleX: 0.15,
+      scaleY: 0.15,
       duration: Phaser.Math.Between(LIFE_MIN, LIFE_MAX),
       ease: 'Sine.easeIn',
       onComplete: () => this.removeGlint(effect)
@@ -140,9 +149,8 @@ export default class RiverEffects {
       if (effect.object?.active) effect.object.destroy();
     }
     this.glints.clear();
-
-    this.graphics?.destroy();
-    this.graphics = null;
+    this.waterGraphics?.destroy();
+    this.waterGraphics = null;
     this.curves = [];
   }
 }
