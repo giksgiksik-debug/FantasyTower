@@ -3,6 +3,7 @@ import { addSprite, SPRITE_CATALOG } from '../systems/SpriteAssets.js';
 import { TOWER_TYPES } from '../data/towers.js';
 import { loadMapConfig } from '../data/mapConfig.js';
 import MapEditor from '../systems/MapEditor.js';
+import RiverEffects from '../systems/RiverEffects.js';
 import { RAT_ORIGIN_Y, ratDirection } from '../systems/RatAnimations.js';
 import { CAT_TOWER_DIRECTIONS, CAT_TOWER_ANIMS, catTowerDirectionIndex } from '../systems/CatArcher.js';
 
@@ -99,6 +100,8 @@ export default class GameScene extends Phaser.Scene {
       this.enemyTweens.forEach((tween) => tween.stop());
       this.enemyTweens = [];
       this.mapEditor?.destroy();
+      this.riverEffects?.destroy();
+      this.riverEffects = null;
       this.towerSettingsUi?.destroy(true);
       this.towerSettingsUi = null;
       this.selectedTower = null;
@@ -119,6 +122,7 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
+    this.riverEffects = new RiverEffects(this, this.mapConfig.riverSegments || []);
     this.createRoadPath();
     this.createTowerPads();
     this.createTopHud();
