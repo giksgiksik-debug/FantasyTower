@@ -239,7 +239,7 @@ export default class GameScene extends Phaser.Scene {
     this.mapConfig.towerPads.forEach((point, index) => {
       // The supplied transparent platform art has separate inactive/active states.
       const marker = this.add.image(point.x, point.y, 'tower-pad-inactive')
-        .setDisplaySize(96, 96)
+        .setDisplaySize(72, 72)
         .setDepth(point.y - 2);
       const glow = this.add.ellipse(point.x, point.y + 4, 112, 72)
         .setFillStyle(0x35ff91, 0.2)
