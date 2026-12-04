@@ -1,62 +1,62 @@
 import Phaser from 'phaser';
 
-const MAX_GLINTS = 10;
-const SPAWN_DELAY_MIN = 220;
-const SPAWN_DELAY_MAX = 850;
-const LIFE_MIN = 450;
-const LIFE_MAX = 1100;
+const MAX_GLINTS = 14;
+const SPAWN_DELAY_MIN = 180;
+const SPAWN_DELAY_MAX = 650;
+const LIFE_MIN = 700;
+const LIFE_MAX = 1500;
 
 export default class RiverEffects {
   constructor(scene, segments = []) {
     this.scene = scene;
     this.destroyed = false;
-    this.curves = [];
+    this.segments = [];
     this.glints = new Set();
     this.spawnTimer = null;
 
     this.prepareSegments(segments);
 
-    if (this.curves.length) {
-      // A few initial sparkles, each at a random point on the river.
-      for (let i = 0; i < 3; i += 1) this.spawnGlint();
+    if (this.segments.length) {
+      // Start with several visible sparkles so the effect is immediately apparent.
+      for (let i = 0; i < 5; i += 1) this.spawnGlint();
       this.scheduleNextGlint();
     } else {
-      console.warn('[RiverEffects] No valid river segments received', segments);
+      console.warn('[RiverEffects] No usable river points received', segments);
     }
   }
 
   prepareSegments(segments) {
     if (!Array.isArray(segments)) return;
 
-    for (const points of segments) {
-      if (!Array.isArray(points)) continue;
-      const valid = points.filter(p =>
-        p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y))
-      );
-      if (valid.length < 2) continue;
+    this.segments = segments
+      .filter(segment => Array.isArray(segment))
+      .map(segment => segment.filter(point =>
+        point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y))
+      ).map(point => ({ x: Number(point.x), y: Number(point.y) })))
+      .filter(segment => segment.length >= 2);
 
-      const curve = new Phaser.Curves.Spline(valid.map(p => [Number(p.x), Number(p.y)]));
-      const length = curve.getLength();
-      if (Number.isFinite(length) && length > 1) this.curves.push({ curve, length });
-    }
-
-    console.info('[RiverEffects] Prepared river segments:', this.curves.length);
+    console.info('[RiverEffects] Usable river segments:', this.segments.length,
+      'points:', this.segments.reduce((total, segment) => total + segment.length, 0));
   }
 
-  chooseCurve() {
-    const total = this.curves.reduce((sum, item) => sum + item.length, 0);
-    if (!total) return null;
+  getRandomRiverPosition() {
+    const segment = Phaser.Math.RND.pick(this.segments);
+    if (!segment || segment.length < 2) return null;
 
-    let value = Math.random() * total;
-    for (const item of this.curves) {
-      value -= item.length;
-      if (value <= 0) return item;
-    }
-    return this.curves[this.curves.length - 1];
+    // Pick a random edge and a random point between its two authored coordinates.
+    const index = Phaser.Math.Between(0, segment.length - 2);
+    const a = segment[index];
+    const b = segment[index + 1];
+    const t = Phaser.Math.FloatBetween(0.12, 0.88);
+
+    return {
+      x: Phaser.Math.Linear(a.x, b.x, t),
+      y: Phaser.Math.Linear(a.y, b.y, t)
+    };
   }
 
   scheduleNextGlint() {
-    if (this.destroyed || !this.curves.length) return;
+    if (this.destroyed || !this.segments.length) return;
 
     this.spawnTimer = this.scene.time.delayedCall(
       Phaser.Math.Between(SPAWN_DELAY_MIN, SPAWN_DELAY_MAX),
@@ -70,24 +70,21 @@ export default class RiverEffects {
   }
 
   spawnGlint() {
-    const selected = this.chooseCurve();
-    if (!selected || this.destroyed) return;
+    if (this.destroyed || !this.segments.length || !this.scene.gameLayer) return;
 
-    // Every sparkle chooses its own random position on a randomly selected river segment.
-    const u = Phaser.Math.FloatBetween(0.03, 0.97);
-    const point = selected.curve.getPointAt(u);
-    const size = Phaser.Math.Between(2, 5);
-    const peakAlpha = Phaser.Math.FloatBetween(0.45, 0.9);
+    const point = this.getRandomRiverPosition();
+    if (!point) return;
+
+    const width = Phaser.Math.Between(7, 15);
+    const height = Phaser.Math.Between(3, 7);
+    const peakAlpha = Phaser.Math.FloatBetween(0.65, 1);
     const life = Phaser.Math.Between(LIFE_MIN, LIFE_MAX);
 
     const glint = this.scene.add.ellipse(
-      point.x,
-      point.y,
-      size * Phaser.Math.FloatBetween(1.2, 2.2),
-      size,
-      0xdfffff,
-      0
+      point.x, point.y, width, height, 0xffffff, 1
     );
+    glint.setAlpha(0);
+    glint.setScale(0.55);
     glint.setDepth(point.y + 20);
     this.scene.gameLayer.add(glint);
 
@@ -97,9 +94,9 @@ export default class RiverEffects {
     effect.tween = this.scene.tweens.add({
       targets: glint,
       alpha: peakAlpha,
-      scaleX: Phaser.Math.FloatBetween(1.2, 1.8),
-      scaleY: Phaser.Math.FloatBetween(1.2, 1.8),
-      duration: Math.floor(life * 0.45),
+      scaleX: 1,
+      scaleY: 1,
+      duration: Math.floor(life / 2),
       yoyo: true,
       ease: 'Sine.easeInOut',
       onComplete: () => this.removeGlint(effect)
@@ -123,6 +120,6 @@ export default class RiverEffects {
       if (effect.object?.active) effect.object.destroy();
     }
     this.glints.clear();
-    this.curves = [];
+    this.segments = [];
   }
 }
