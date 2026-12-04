@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { addSprite, SPRITE_CATALOG } from '../systems/SpriteAssets.js';
 import { TOWER_TYPES } from '../data/towers.js';
-import { loadMapConfig } from '../data/mapConfig.js';
+import { DEFAULT_MAP_CONFIG, loadMapConfig } from '../data/mapConfig.js';
 import MapEditor from '../systems/MapEditor.js';
 import RiverEffects from '../systems/RiverEffects.js';
 import { RAT_ORIGIN_Y, ratDirection } from '../systems/RatAnimations.js';
@@ -122,7 +122,13 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
-    this.riverEffects = new RiverEffects(this, this.mapConfig.riverSegments || []);
+    const configuredRiver = Array.isArray(this.mapConfig.riverSegments)
+      ? this.mapConfig.riverSegments.filter(segment => Array.isArray(segment) && segment.length >= 2)
+      : [];
+    const riverSegments = configuredRiver.length
+      ? configuredRiver
+      : DEFAULT_MAP_CONFIG.riverSegments;
+    this.riverEffects = new RiverEffects(this, riverSegments);
     this.createRoadPath();
     this.createTowerPads();
     this.createTopHud();
