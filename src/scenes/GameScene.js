@@ -237,19 +237,10 @@ export default class GameScene extends Phaser.Scene {
 
   createTowerPads() {
     this.mapConfig.towerPads.forEach((point, index) => {
-      // Neutral stone build pad rendered in-game because the new map artwork
-      // intentionally contains no baked-in tower platforms.
-      const shadow = this.add.ellipse(point.x, point.y + 7, 94, 48, 0x071018, 0.42)
-        .setDepth(point.y - 5);
-      const base = this.add.ellipse(point.x, point.y + 2, 88, 44, 0x59636a, 0.96)
-        .setStrokeStyle(3, 0x303c43, 1)
-        .setDepth(point.y - 4);
-      const inset = this.add.ellipse(point.x, point.y, 72, 34, 0x879092, 0.96)
-        .setStrokeStyle(2, 0xb4b9b2, 0.9)
-        .setDepth(point.y - 3);
-      const center = this.add.ellipse(point.x, point.y - 1, 52, 22, 0x68777a, 0.9)
-        .setStrokeStyle(1, 0x46565a, 0.9)
-        .setDepth(point.y - 2);
+      // Use the approved inactive stone placement marker from the shared atlas.
+      const marker = addSprite(this, 'sprite_11', point.x, point.y, {
+        scale: 0.3, depth: point.y - 2
+      });
       const glow = this.add.ellipse(point.x, point.y + 4, 112, 72)
         .setFillStyle(0x35ff91, 0.2)
         .setStrokeStyle(2, 0x9dffbd, 0.65)
@@ -260,7 +251,7 @@ export default class GameScene extends Phaser.Scene {
         .setFillStyle(0x55ff77, 0.24)
         .setVisible(false)
         .setDepth(point.y);
-      this.gameLayer.add([shadow, base, inset, center, glow, ring]);
+      this.gameLayer.add([marker, glow, ring]);
       this.tweens.add({
         targets: glow, scaleX: 1.12, scaleY: 1.12, alpha: 0.5,
         duration: 720, yoyo: true, repeat: -1
@@ -274,7 +265,7 @@ export default class GameScene extends Phaser.Scene {
         .setInteractive({ useHandCursor: true })
         .setDepth(point.y + 2);
       this.gameLayer.add(hitZone);
-      const pad = { index, x: point.x, y: point.y, occupied: false, shadow, base, inset, center, glow, ring, hitZone };
+      const pad = { index, x: point.x, y: point.y, occupied: false, marker, glow, ring, hitZone };
       hitZone.on('pointerdown', () => this.onPadClick(pad));
       this.pads.push(pad);
     });
