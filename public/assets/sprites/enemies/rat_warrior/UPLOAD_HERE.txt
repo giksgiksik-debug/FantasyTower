@@ -1,0 +1,11 @@
+Place the Rat Warrior 2D animation assets in this folder.
+
+Expected files (use the exact filenames only if they match the supplied assets):
+- rat_warrior_idle.png
+- rat_warrior_walk.png
+- rat_warrior_attack.png
+- rat_warrior_hurt.png
+- rat_warrior_death.png
+- rat_warrior.json
+
+Do not upload GLB models here. Keep the original filenames if your export uses a different naming convention and provide its animation metadata.
