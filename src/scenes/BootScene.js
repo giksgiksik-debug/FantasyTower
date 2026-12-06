@@ -18,21 +18,25 @@ export default class BootScene extends Phaser.Scene {
     this.load.json('eraser-runtime-manifest', '/assets/eraser/runtime-manifest.json');
     loadCatTowerAssets(this);
     const base = '/assets/rat/rat_sprites/';
-    for (const name of ['idle', 'walk', 'attack', 'hurt', 'death']) {
-      this.load.spritesheet(`rat_${name}`, `${base}rat_${name}.png`, { frameWidth: 192, frameHeight: 192 });
+    for (const prefix of ['rat_warrior', 'rat']) {
+      for (const name of ['idle', 'walk', 'attack', 'hurt', 'death']) {
+        this.load.spritesheet(`${prefix}_${name}`, `${base}${prefix}_${name}.png`, { frameWidth: 192, frameHeight: 192 });
+      }
     }
   }
 
   create() {
-    const requiredRatTextures = ['rat_idle', 'rat_walk', 'rat_attack', 'rat_hurt', 'rat_death'];
-    const missingRatTextures = requiredRatTextures.filter((key) => !this.textures.exists(key));
-    if (missingRatTextures.length) {
-      console.error('[Rat Warrior] Missing textures after preload:', missingRatTextures);
-    } else {
-      const walkImage = this.textures.get('rat_walk').getSourceImage();
-      console.info('[Rat Warrior] Sprite sheets loaded:', walkImage.width + 'x' + walkImage.height);
+    for (const prefix of ['rat_warrior', 'rat']) {
+      const requiredTextures = ['idle', 'walk', 'attack', 'hurt', 'death'].map((name) => `${prefix}_${name}`);
+      const missingTextures = requiredTextures.filter((key) => !this.textures.exists(key));
+      if (missingTextures.length) {
+        console.error(`[Enemy sprites] Missing ${prefix} textures after preload:`, missingTextures);
+      } else {
+        const walkImage = this.textures.get(`${prefix}_walk`).getSourceImage();
+        console.info(`[Enemy sprites] ${prefix} sheets loaded:`, walkImage.width + 'x' + walkImage.height);
+      }
+      createRatAnimations(this, prefix);
     }
-    createRatAnimations(this);
     createCatTowerAnimations(this);
     this.scene.start('GameScene');
   }
