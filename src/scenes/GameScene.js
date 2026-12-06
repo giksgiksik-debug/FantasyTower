@@ -886,7 +886,10 @@ export default class GameScene extends Phaser.Scene {
   spawnEnemy(type = 'rat_warrior') {
     if (!this.gameLayer || !this.roadPath) return null;
     const cfg = ENEMY_CONFIGS[type] || ENEMY_CONFIGS.rat_warrior;
-    if (cfg.animated && !this.textures.exists('rat_walk')) return null;
+    if (cfg.animated && !this.textures.exists('rat_walk')) {
+      console.error('[Rat Warrior] Cannot spawn: rat_walk texture is missing. Check BootScene preload errors.');
+      return null;
+    }
     if (!cfg.animated && !this.textures.exists('game-atlas')) return null;
     const start = this.roadPath.getPoint(0.001);
     const container = this.add.container(start.x, start.y);
