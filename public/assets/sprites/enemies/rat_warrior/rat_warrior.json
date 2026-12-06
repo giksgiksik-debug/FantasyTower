@@ -1,0 +1,98 @@
+{
+  "asset": "rat_warrior",
+  "frame_px": 192,
+  "ppu": 128.0,
+  "elevation_deg": 30.0,
+  "anchor_px": [
+    96.0,
+    134.0
+  ],
+  "anchor_world_yup": [
+    0.0165,
+    0.0,
+    0.0545
+  ],
+  "layout": "columns = frames, rows = directions",
+  "directions_row_order": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "direction_camera_azimuth_deg": {
+    "S": 0.0,
+    "SW": 315.0,
+    "W": 270.0,
+    "NW": 225.0,
+    "N": 180.0,
+    "NE": 135.0,
+    "E": 90.0,
+    "SE": 45.0
+  },
+  "animations": {
+    "idle": {
+      "sheet": "rat_warrior_idle.png",
+      "frames": 8,
+      "fps": 6,
+      "loop": true,
+      "sheet_size_px": [
+        1536,
+        1536
+      ],
+      "columns": 8,
+      "rows": 8
+    },
+    "walk": {
+      "sheet": "rat_warrior_walk.png",
+      "frames": 8,
+      "fps": 10,
+      "loop": true,
+      "sheet_size_px": [
+        1536,
+        1536
+      ],
+      "columns": 8,
+      "rows": 8
+    },
+    "attack": {
+      "sheet": "rat_warrior_attack.png",
+      "frames": 12,
+      "fps": 14,
+      "loop": false,
+      "sheet_size_px": [
+        2304,
+        1536
+      ],
+      "columns": 12,
+      "rows": 8
+    },
+    "hurt": {
+      "sheet": "rat_warrior_hurt.png",
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "sheet_size_px": [
+        1152,
+        1536
+      ],
+      "columns": 6,
+      "rows": 8
+    },
+    "death": {
+      "sheet": "rat_warrior_death.png",
+      "frames": 10,
+      "fps": 10,
+      "loop": false,
+      "sheet_size_px": [
+        1920,
+        1536
+      ],
+      "columns": 10,
+      "rows": 8
+    }
+  }
+}
