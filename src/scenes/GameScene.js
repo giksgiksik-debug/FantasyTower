@@ -9,13 +9,35 @@ const DESIGN_HEIGHT = 1024;
 const MAP_HEIGHT = 720;
 const GEM_TYPES = ['gem_purple', 'gem_yellow', 'gem_green', 'gem_blue', 'gem_red'];
 const ENEMY_CONFIGS = Object.freeze({
-  goblin:   { frame: 'sprite_08', scale: 0.28, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
+  // Tier 1: the newly added Rat Warrior is deliberately weaker than the existing goblin.
+  rat_warrior: {
+    tier: 1, texture: 'rat_warrior_idle', animated: true,
+    scale: 0.38, anchorY: 134 / 192,
+    hp: 45, reward: 10, duration: 23000, stepSpeed: 1, hop: 0, tilt: 0
+  },
+  // Tier 2: preserve the existing connected enemy and its original balance.
+  goblin:   { tier: 2, frame: 'sprite_08', scale: 0.28, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
   orc:      { frame: 'sprite_09', scale: 0.23, hp: 220, reward: 35, duration: 26000, stepSpeed: 9, hop: 3, tilt: 5 },
   skeleton: { frame: 'sprite_10', scale: 0.24, hp: 130, reward: 25, duration: 22000, stepSpeed: 11, hop: 3.5, tilt: 6 },
   wolf:     { frame: 'sprite_11', scale: 0.27, hp: 95, reward: 20, duration: 17000, stepSpeed: 15, hop: 4, tilt: 4 },
   boss:     { frame: 'sprite_12', scale: 0.24, hp: 650, reward: 90, duration: 34000, stepSpeed: 6, hop: 2.5, tilt: 4 }
 });
-const ENEMY_TYPES = Object.freeze(Object.keys(ENEMY_CONFIGS));
+const ENEMY_TYPES = Object.freeze(['rat_warrior', 'goblin', 'orc', 'skeleton', 'wolf', 'boss']);
+const RAT_DIRECTIONS = Object.freeze([
+  { name: 'S', angle: 0 }, { name: 'SW', angle: 315 },
+  { name: 'W', angle: 270 }, { name: 'NW', angle: 225 },
+  { name: 'N', angle: 180 }, { name: 'NE', angle: 135 },
+  { name: 'E', angle: 90 }, { name: 'SE', angle: 45 }
+]);
+
+function ratDirectionFromTangent(x, y) {
+  let angle = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+  return RAT_DIRECTIONS.reduce((best, direction) => {
+    const difference = Math.abs(((angle - direction.angle + 540) % 360) - 180);
+    const bestDifference = Math.abs(((angle - best.angle + 540) % 360) - 180);
+    return difference < bestDifference ? direction : best;
+  }, RAT_DIRECTIONS[0]).name;
+}
 const TOWER_CARD_ORDER = ['archer', 'mage', 'ice', 'lightning'];
 const CARD_STYLES = Object.freeze({
   archer: { accent: 0x38d96b, bgTint: 0x163824, label: 'Лучник' },
@@ -122,7 +144,7 @@ export default class GameScene extends Phaser.Scene {
         callback: () => this.spawnNextEnemy(),
         loop: true
       });
-      this.spawnEnemy('goblin');
+      this.spawnNextEnemy();
     }
     if (!this.roadPath || !this.mapConfig.towerPads.length) this.showMapSetupHint();
   }
@@ -523,17 +545,26 @@ export default class GameScene extends Phaser.Scene {
   damageEnemy(enemy, cfg) {
     if (enemy.isDead) return;
     enemy.hp -= cfg.damage;
-    enemy.sprite.setTintFill(0xffffff);
-    this.time.delayedCall(75, () => {
-      if (!enemy.active || enemy.isDead) return;
-      if (enemy.slowTimer > 0) enemy.sprite.setTint(0x66ddff);
-      else enemy.sprite.clearTint();
-    });
+    if (enemy.animated && enemy.hp > 0) {
+      enemy.sprite.play(`rat_warrior_hurt_${enemy.direction}`, true);
+      enemy.sprite.once('animationcomplete', () => {
+        if (enemy.active && !enemy.isDead) {
+          enemy.sprite.play(`rat_warrior_walk_${enemy.direction}`, true);
+        }
+      });
+    } else {
+      enemy.sprite.setTintFill(0xffffff);
+      this.time.delayedCall(75, () => {
+        if (!enemy.active || enemy.isDead) return;
+        if (enemy.slowTimer > 0) enemy.sprite.setTint(0x66ddff);
+        else enemy.sprite.clearTint();
+      });
+    }
 
     if (cfg.slowFactor < 1) {
       enemy.slowTimer = cfg.slowDuration;
       enemy.setSpeedMultiplier(cfg.slowFactor);
-      enemy.sprite.setTint(0x66ddff);
+      if (!enemy.animated) enemy.sprite.setTint(0x66ddff);
     }
     enemy.hpFill.width = 40 * Math.max(0, enemy.hp / enemy.maxHp);
 
@@ -542,12 +573,21 @@ export default class GameScene extends Phaser.Scene {
       this.gold += enemy.reward;
       this.updateHud();
       enemy.moveTween.stop();
-      this.tweens.add({ targets: enemy, alpha: 0, scaleX: 1.15, scaleY: 0.75,
-        duration: 180, onComplete: () => {
+      if (enemy.animated) {
+        enemy.sprite.play(`rat_warrior_death_${enemy.direction}`, true);
+        enemy.sprite.once('animationcomplete', () => {
           this.enemies = this.enemies.filter((item) => item !== enemy);
           this.enemyTweens = this.enemyTweens.filter((item) => item !== enemy.moveTween);
           enemy.destroy();
-        } });
+        });
+      } else {
+        this.tweens.add({ targets: enemy, alpha: 0, scaleX: 1.15, scaleY: 0.75,
+          duration: 180, onComplete: () => {
+            this.enemies = this.enemies.filter((item) => item !== enemy);
+            this.enemyTweens = this.enemyTweens.filter((item) => item !== enemy.moveTween);
+            enemy.destroy();
+          } });
+      }
     }
   }
 
@@ -571,15 +611,20 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
-  spawnEnemy(type = 'goblin') {
-    if (!this.gameLayer || !this.roadPath || !this.textures.exists('game-atlas')) return null;
-    const cfg = ENEMY_CONFIGS[type] || ENEMY_CONFIGS.goblin;
+  spawnEnemy(type = 'rat_warrior') {
+    if (!this.gameLayer || !this.roadPath) return null;
+    const cfg = ENEMY_CONFIGS[type] || ENEMY_CONFIGS.rat_warrior;
+    if (cfg.animated && !this.textures.exists(cfg.texture)) return null;
+    if (!cfg.animated && !this.textures.exists('game-atlas')) return null;
+
     const start = this.roadPath.getPoint(0.001);
     const container = this.add.container(start.x, start.y);
     const shadow = this.add.ellipse(0, 0, 56 * cfg.scale * 1.6,
       20 * cfg.scale * 1.6, 0x000000, 0.38);
-    const sprite = this.add.sprite(0, 0, 'game-atlas', cfg.frame)
-      .setOrigin(0.5, 0.92).setScale(cfg.scale);
+    const sprite = cfg.animated
+      ? this.add.sprite(0, 0, cfg.texture)
+      : this.add.sprite(0, 0, 'game-atlas', cfg.frame);
+    sprite.setOrigin(0.5, cfg.anchorY ?? 0.92).setScale(cfg.scale);
     const hpY = -sprite.displayHeight - 7;
     const hpBg = this.add.rectangle(0, hpY, 44, 6, 0x111111, 0.9)
       .setStrokeStyle(1, 0x000000);
@@ -589,7 +634,8 @@ export default class GameScene extends Phaser.Scene {
     container.setDepth(start.y);
     Object.assign(container, {
       hp: cfg.hp, maxHp: cfg.hp, reward: cfg.reward, isDead: false,
-      progress: 0.001, slowTimer: 0, sprite, hpFill
+      progress: 0.001, slowTimer: 0, sprite, hpFill,
+      animated: Boolean(cfg.animated), direction: 'S', tier: cfg.tier ?? null
     });
 
     const position = new Phaser.Math.Vector2();
@@ -597,6 +643,17 @@ export default class GameScene extends Phaser.Scene {
     let facing = 1;
     let stride = Math.random() * Math.PI * 2;
     let speedMultiplier = 1;
+    this.roadPath.getTangent(0.001, tangent);
+    if (container.animated) {
+      container.direction = ratDirectionFromTangent(tangent.x, tangent.y);
+      sprite.play(`rat_warrior_idle_${container.direction}`);
+      this.time.delayedCall(260, () => {
+        if (container.active && !container.isDead) {
+          sprite.play(`rat_warrior_walk_${container.direction}`, true);
+        }
+      });
+    }
+
     const moveTween = this.tweens.addCounter({
       from: 0.001, to: 1, duration: cfg.duration, ease: 'Linear',
       onUpdate: (tween) => {
@@ -606,27 +663,44 @@ export default class GameScene extends Phaser.Scene {
         this.roadPath.getPoint(progress, position);
         this.roadPath.getTangent(progress, tangent);
         container.setPosition(position.x, position.y).setDepth(position.y);
-        if (tangent.x < -0.08) { facing = -1; sprite.setFlipX(true); }
-        else if (tangent.x > 0.08) { facing = 1; sprite.setFlipX(false); }
 
-        stride += (this.game.loop.delta / 1000) * speedMultiplier * cfg.stepSpeed;
-        const lift = Math.abs(Math.sin(stride));
-        const sway = Math.sin(stride);
-        sprite.y = -lift * cfg.hop;
-        sprite.setScale(cfg.scale * (1 + (1 - lift) * 0.06),
-          cfg.scale * (1 - (1 - lift) * 0.05));
-        sprite.angle = sway * cfg.tilt + facing * 4;
-        shadow.setScale(1 - lift * 0.22);
+        if (container.animated) {
+          const nextDirection = ratDirectionFromTangent(tangent.x, tangent.y);
+          if (nextDirection !== container.direction) {
+            container.direction = nextDirection;
+            sprite.play(`rat_warrior_walk_${container.direction}`, true);
+          }
+        } else {
+          if (tangent.x < -0.08) { facing = -1; sprite.setFlipX(true); }
+          else if (tangent.x > 0.08) { facing = 1; sprite.setFlipX(false); }
+          stride += (this.game.loop.delta / 1000) * speedMultiplier * cfg.stepSpeed;
+          const lift = Math.abs(Math.sin(stride));
+          const sway = Math.sin(stride);
+          sprite.y = -lift * cfg.hop;
+          sprite.setScale(cfg.scale * (1 + (1 - lift) * 0.06),
+            cfg.scale * (1 - (1 - lift) * 0.05));
+          sprite.angle = sway * cfg.tilt + facing * 4;
+          shadow.setScale(1 - lift * 0.22);
+        }
       },
       onComplete: () => {
         if (!container.active || container.isDead) return;
         container.isDead = true;
-        this.castleHp = Math.max(0, this.castleHp - 1);
-        this.updateHud();
-        this.cameras.main.shake(180, 0.008);
-        this.enemies = this.enemies.filter((item) => item !== container);
-        this.enemyTweens = this.enemyTweens.filter((item) => item !== moveTween);
-        container.destroy();
+        const reachCastle = () => {
+          if (!container.active) return;
+          this.castleHp = Math.max(0, this.castleHp - 1);
+          this.updateHud();
+          this.cameras.main.shake(180, 0.008);
+          this.enemies = this.enemies.filter((item) => item !== container);
+          this.enemyTweens = this.enemyTweens.filter((item) => item !== moveTween);
+          container.destroy();
+        };
+        if (container.animated) {
+          sprite.play(`rat_warrior_attack_${container.direction}`, true);
+          sprite.once('animationcomplete', reachCastle);
+        } else {
+          reachCastle();
+        }
       }
     });
     container.moveTween = moveTween;
