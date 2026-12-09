@@ -1,15 +1,15 @@
 {
   "asset": "rat_thief",
   "frame_px": 192,
-  "ppu": 128.0,
-  "elevation_deg": 30.0,
+  "ppu": 128,
+  "elevation_deg": 30,
   "anchor_px": [
-    96.0,
-    134.0
+    96,
+    134
   ],
   "anchor_world_yup": [
     0.0257,
-    0.0,
+    0,
     0.0654
   ],
   "layout": "columns = frames, rows = directions",
@@ -24,18 +24,18 @@
     "SE"
   ],
   "direction_camera_azimuth_deg": {
-    "S": 0.0,
-    "SW": 315.0,
-    "W": 270.0,
-    "NW": 225.0,
-    "N": 180.0,
-    "NE": 135.0,
-    "E": 90.0,
-    "SE": 45.0
+    "S": 0,
+    "SW": 315,
+    "W": 270,
+    "NW": 225,
+    "N": 180,
+    "NE": 135,
+    "E": 90,
+    "SE": 45
   },
   "animations": {
     "idle": {
-      "sheet": "rat_thief_idle.png",
+      "sheet": "rat_idle.png",
       "frames": 8,
       "fps": 6,
       "loop": true,
@@ -47,7 +47,7 @@
       "rows": 8
     },
     "walk": {
-      "sheet": "rat_thief_walk.png",
+      "sheet": "rat_walk.png",
       "frames": 8,
       "fps": 10,
       "loop": true,
@@ -59,7 +59,7 @@
       "rows": 8
     },
     "attack": {
-      "sheet": "rat_thief_attack.png",
+      "sheet": "rat_attack.png",
       "frames": 12,
       "fps": 14,
       "loop": false,
@@ -71,7 +71,7 @@
       "rows": 8
     },
     "hurt": {
-      "sheet": "rat_thief_hurt.png",
+      "sheet": "rat_hurt.png",
       "frames": 6,
       "fps": 12,
       "loop": false,
@@ -83,7 +83,7 @@
       "rows": 8
     },
     "death": {
-      "sheet": "rat_thief_death.png",
+      "sheet": "rat_death.png",
       "frames": 10,
       "fps": 10,
       "loop": false,
