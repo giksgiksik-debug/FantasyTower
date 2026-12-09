@@ -8,7 +8,7 @@ export default class BootScene extends Phaser.Scene {
   preload() {
     this.load.on('loaderror', (file) => {
       if (String(file.key).startsWith('rat_')) {
-        console.error('[Rat Warrior] Failed to load sprite sheet:', file.key, file.src);
+        console.error('[Rat enemy] Failed to load sprite sheet:', file.key, file.src);
       }
     });
     this.load.image('world-map', '/assets/maps/world-map-new.webp');
@@ -26,7 +26,7 @@ export default class BootScene extends Phaser.Scene {
   }
 
   create() {
-    for (const prefix of ['rat_warrior', 'rat']) {
+    for (const prefix of ['rat_warrior', 'rat_chief']) {
       const requiredTextures = ['idle', 'walk', 'attack', 'hurt', 'death'].map((name) => `${prefix}_${name}`);
       const missingTextures = requiredTextures.filter((key) => !this.textures.exists(key));
       if (missingTextures.length) {
