@@ -18,7 +18,7 @@ export default class BootScene extends Phaser.Scene {
     this.load.json('eraser-runtime-manifest', '/assets/eraser/runtime-manifest.json');
     loadCatTowerAssets(this);
     const base = '/assets/rat/rat_sprites/';
-    for (const prefix of ['rat_warrior', 'rat_chief']) {
+    for (const prefix of ['rat_warrior', 'rat_chief', 'rat_scout']) {
       for (const name of ['idle', 'walk', 'attack', 'hurt', 'death']) {
         this.load.spritesheet(`${prefix}_${name}`, `${base}${prefix}_${name}.png`, { frameWidth: 192, frameHeight: 192 });
       }
@@ -26,7 +26,7 @@ export default class BootScene extends Phaser.Scene {
   }
 
   create() {
-    for (const prefix of ['rat_warrior', 'rat_chief']) {
+    for (const prefix of ['rat_warrior', 'rat_chief', 'rat_scout']) {
       const requiredTextures = ['idle', 'walk', 'attack', 'hurt', 'death'].map((name) => `${prefix}_${name}`);
       const missingTextures = requiredTextures.filter((key) => !this.textures.exists(key));
       if (missingTextures.length) {
