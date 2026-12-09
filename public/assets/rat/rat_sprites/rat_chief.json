@@ -1,5 +1,5 @@
 {
-  "asset": "rat_thief",
+  "asset": "rat_chief",
   "frame_px": 192,
   "ppu": 128,
   "elevation_deg": 30,
@@ -35,7 +35,7 @@
   },
   "animations": {
     "idle": {
-      "sheet": "rat_idle.png",
+      "sheet": "rat_chief_idle.png",
       "frames": 8,
       "fps": 6,
       "loop": true,
@@ -47,7 +47,7 @@
       "rows": 8
     },
     "walk": {
-      "sheet": "rat_walk.png",
+      "sheet": "rat_chief_walk.png",
       "frames": 8,
       "fps": 10,
       "loop": true,
@@ -59,7 +59,7 @@
       "rows": 8
     },
     "attack": {
-      "sheet": "rat_attack.png",
+      "sheet": "rat_chief_attack.png",
       "frames": 12,
       "fps": 14,
       "loop": false,
@@ -71,7 +71,7 @@
       "rows": 8
     },
     "hurt": {
-      "sheet": "rat_hurt.png",
+      "sheet": "rat_chief_hurt.png",
       "frames": 6,
       "fps": 12,
       "loop": false,
@@ -83,7 +83,7 @@
       "rows": 8
     },
     "death": {
-      "sheet": "rat_death.png",
+      "sheet": "rat_chief_death.png",
       "frames": 10,
       "fps": 10,
       "loop": false,

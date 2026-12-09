@@ -14,14 +14,14 @@ const MAP_TOP = 64;
 const GEM_TYPES = ['gem_purple', 'gem_yellow', 'gem_green', 'gem_blue', 'gem_red'];
 const ENEMY_CONFIGS = Object.freeze({
   rat_warrior: { tier: 1, animated: true, animationPrefix: 'rat_warrior', scale: 0.475, hp: 45, reward: 10, duration: 23000, stepSpeed: 1, hop: 0, tilt: 0 },
-  rat:         { tier: 2, animated: true, animationPrefix: 'rat', scale: 0.35, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
+  rat_chief:   { tier: 2, animated: true, animationPrefix: 'rat_chief', scale: 0.35, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
   goblin:      { tier: 3, frame: 'sprite_08', scale: 0.28, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
   orc:      { frame: 'sprite_09', scale: 0.23, hp: 220, reward: 35, duration: 26000, stepSpeed: 9, hop: 3, tilt: 5 },
   skeleton: { frame: 'sprite_10', scale: 0.24, hp: 130, reward: 25, duration: 22000, stepSpeed: 11, hop: 3.5, tilt: 6 },
   wolf:     { frame: 'sprite_11', scale: 0.27, hp: 95, reward: 20, duration: 17000, stepSpeed: 15, hop: 4, tilt: 4 },
   boss:     { frame: 'sprite_12', scale: 0.24, hp: 650, reward: 90, duration: 34000, stepSpeed: 6, hop: 2.5, tilt: 4 }
 });
-const ENEMY_TYPES = Object.freeze(['rat_warrior', 'rat', 'goblin', 'orc', 'skeleton', 'wolf', 'boss']);
+const ENEMY_TYPES = Object.freeze(['rat_warrior', 'rat_chief', 'goblin', 'orc', 'skeleton', 'wolf', 'boss']);
 const TOWER_CARD_ORDER = ['archer', 'mage', 'ice', 'lightning'];
 const CARD_STYLES = Object.freeze({
   archer: { accent: 0x38d96b, bgTint: 0x163824, label: 'Лучник' },
@@ -823,7 +823,7 @@ export default class GameScene extends Phaser.Scene {
     if (enemy.isDead) return;
     enemy.hp -= cfg.damage;
     if (enemy.animated && enemy.hp > 0) {
-      const prefix = enemy.animationPrefix || 'rat';
+      const prefix = enemy.animationPrefix || 'rat_chief';
       enemy.sprite.play(`${prefix}_hurt_${enemy.direction || 'S'}`, true);
       enemy.sprite.once('animationcomplete', () => {
         if (enemy.active && !enemy.isDead) enemy.sprite.play(`${prefix}_walk_${enemy.direction || 'S'}`, true);
@@ -848,7 +848,7 @@ export default class GameScene extends Phaser.Scene {
       this.updateHud();
       enemy.moveTween.stop();
       if (enemy.animated) {
-        enemy.sprite.play(`${enemy.animationPrefix || 'rat'}_death_${enemy.direction || 'S'}`, true);
+        enemy.sprite.play(`${enemy.animationPrefix || 'rat_chief'}_death_${enemy.direction || 'S'}`, true);
         enemy.sprite.once('animationcomplete', () => {
           this.enemies = this.enemies.filter((item) => item !== enemy);
           this.enemyTweens = this.enemyTweens.filter((item) => item !== enemy.moveTween);
@@ -888,7 +888,7 @@ export default class GameScene extends Phaser.Scene {
   spawnEnemy(type = 'rat_warrior') {
     if (!this.gameLayer || !this.roadPath) return null;
     const cfg = ENEMY_CONFIGS[type] || ENEMY_CONFIGS.rat_warrior;
-    const animationPrefix = cfg.animationPrefix || 'rat';
+    const animationPrefix = cfg.animationPrefix || 'rat_chief';
     if (cfg.animated && !this.textures.exists(`${animationPrefix}_walk`)) {
       console.error(`[Enemy] Cannot spawn ${type}: ${animationPrefix}_walk texture is missing. Check BootScene preload errors.`);
       return null;

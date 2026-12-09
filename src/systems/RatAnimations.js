@@ -1,7 +1,7 @@
 export const RAT_DIRECTIONS = ['S', 'SW', 'W', 'NW', 'N', 'NE', 'E', 'SE'];
 export const RAT_ORIGIN_Y = 0.6979;
 const ANIMS = { idle: { frames: 8, fps: 6, loop: true }, walk: { frames: 8, fps: 10, loop: true }, attack: { frames: 12, fps: 14, loop: false }, hurt: { frames: 6, fps: 12, loop: false }, death: { frames: 10, fps: 10, loop: false } };
-export function createRatAnimations(scene, prefix = 'rat') {
+export function createRatAnimations(scene, prefix = 'rat_chief') {
   for (const [name, cfg] of Object.entries(ANIMS)) {
     RAT_DIRECTIONS.forEach((dir, row) => {
       const key = `${prefix}_${name}_${dir}`;
