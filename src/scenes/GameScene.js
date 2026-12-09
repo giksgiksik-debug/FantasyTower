@@ -15,13 +15,14 @@ const GEM_TYPES = ['gem_purple', 'gem_yellow', 'gem_green', 'gem_blue', 'gem_red
 const ENEMY_CONFIGS = Object.freeze({
   rat_warrior: { tier: 1, animated: true, animationPrefix: 'rat_warrior', scale: 0.475, hp: 45, reward: 10, duration: 23000, stepSpeed: 1, hop: 0, tilt: 0 },
   rat_chief:   { tier: 2, animated: true, animationPrefix: 'rat_chief', scale: 0.35, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
-  goblin:      { tier: 3, frame: 'sprite_08', scale: 0.28, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
+  rat_scout:   { tier: 3, animated: true, animationPrefix: 'rat_scout', scale: 0.38, hp: 28, reward: 6, duration: 16000, stepSpeed: 16, hop: 4, tilt: 5 },
+  goblin:      { tier: 4, frame: 'sprite_08', scale: 0.28, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
   orc:      { frame: 'sprite_09', scale: 0.23, hp: 220, reward: 35, duration: 26000, stepSpeed: 9, hop: 3, tilt: 5 },
   skeleton: { frame: 'sprite_10', scale: 0.24, hp: 130, reward: 25, duration: 22000, stepSpeed: 11, hop: 3.5, tilt: 6 },
   wolf:     { frame: 'sprite_11', scale: 0.27, hp: 95, reward: 20, duration: 17000, stepSpeed: 15, hop: 4, tilt: 4 },
   boss:     { frame: 'sprite_12', scale: 0.24, hp: 650, reward: 90, duration: 34000, stepSpeed: 6, hop: 2.5, tilt: 4 }
 });
-const ENEMY_TYPES = Object.freeze(['rat_warrior', 'rat_chief', 'goblin', 'orc', 'skeleton', 'wolf', 'boss']);
+const ENEMY_TYPES = Object.freeze(['rat_warrior', 'rat_chief', 'rat_scout', 'goblin', 'orc', 'skeleton', 'wolf', 'boss']);
 const TOWER_CARD_ORDER = ['archer', 'mage', 'ice', 'lightning'];
 const CARD_STYLES = Object.freeze({
   archer: { accent: 0x38d96b, bgTint: 0x163824, label: 'Лучник' },
