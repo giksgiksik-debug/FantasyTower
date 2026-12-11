@@ -18,13 +18,11 @@ const ENEMY_CONFIGS = Object.freeze({
   rat_scout:   { tier: 3, animated: true, animationPrefix: 'rat_scout', scale: 0.38, hp: 28, reward: 6, duration: 16000, stepSpeed: 16, hop: 4, tilt: 5 },
   rat_shaman:  { tier: 4, animated: true, animationPrefix: 'rat_shaman', scale: 0.36, hp: 105, reward: 22, duration: 24000, stepSpeed: 10, hop: 2, tilt: 3 },
   rat_tank:    { tier: 5, animated: true, animationPrefix: 'rat_tank', scale: 0.39, hp: 240, reward: 35, duration: 30000, stepSpeed: 6, hop: 1, tilt: 2 },
-  goblin:      { tier: 4, frame: 'sprite_08', scale: 0.28, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
-  orc:      { frame: 'sprite_09', scale: 0.23, hp: 220, reward: 35, duration: 26000, stepSpeed: 9, hop: 3, tilt: 5 },
   skeleton: { frame: 'sprite_10', scale: 0.24, hp: 130, reward: 25, duration: 22000, stepSpeed: 11, hop: 3.5, tilt: 6 },
   wolf:     { frame: 'sprite_11', scale: 0.27, hp: 95, reward: 20, duration: 17000, stepSpeed: 15, hop: 4, tilt: 4 },
   boss:     { frame: 'sprite_12', scale: 0.24, hp: 650, reward: 90, duration: 34000, stepSpeed: 6, hop: 2.5, tilt: 4 }
 });
-const ENEMY_TYPES = Object.freeze(['rat_warrior', 'rat_chief', 'rat_scout', 'rat_shaman', 'rat_tank', 'goblin', 'orc', 'skeleton', 'wolf', 'boss']);
+const ENEMY_TYPES = Object.freeze(['rat_warrior', 'rat_chief', 'rat_scout', 'rat_shaman', 'rat_tank', 'skeleton', 'wolf', 'boss']);
 const TOWER_CARD_ORDER = ['archer', 'mage', 'ice', 'lightning'];
 const CARD_STYLES = Object.freeze({
   archer: { accent: 0x38d96b, bgTint: 0x163824, label: 'Лучник' },
