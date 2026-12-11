@@ -26,7 +26,7 @@ export default class BootScene extends Phaser.Scene {
   }
 
   create() {
-    for (const prefix of ['rat_warrior', 'rat_chief', 'rat_scout']) {
+    for (const prefix of ['rat_warrior', 'rat_chief', 'rat_scout', 'rat_shaman', 'rat_tank']) {
       const requiredTextures = ['idle', 'walk', 'attack', 'hurt', 'death'].map((name) => `${prefix}_${name}`);
       const missingTextures = requiredTextures.filter((key) => !this.textures.exists(key));
       if (missingTextures.length) {
