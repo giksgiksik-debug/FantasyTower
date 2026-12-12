@@ -1,12 +1,12 @@
-/** Data-driven wave director. A wave clears after all groups spawn and all enemies are removed. */
+/** Data-driven wave director. A wave clears after all enemies spawn and are removed. */
 export default class WaveManager {
   constructor(scene, config = {}) {
     this.scene = scene;
     this.waves = Array.isArray(config.waves) ? config.waves : [];
     this.waveIndex = -1;
     this.activeEnemies = 0;
-    this.groupIndex = 0;
-    this.spawnedInGroup = 0;
+    this.spawnQueue = [];
+    this.spawnedInQueue = 0;
     this.spawning = false;
     this.intermissionScheduled = false;
     this.complete = false;
@@ -23,28 +23,62 @@ export default class WaveManager {
     this.waveIndex = index;
     this.scene.waveNumber = index + 1;
     this.activeEnemies = 0;
-    this.groupIndex = 0;
-    this.spawnedInGroup = 0;
+    this.spawnedInQueue = 0;
     this.spawning = true;
     this.intermissionScheduled = false;
+    this.spawnQueue = this.buildRandomQueue(this.waves[index]?.groups ?? []);
     this.updateTitle('АТАКА');
-    this.spawnFromCurrentGroup();
+    this.spawnNextEnemy();
   }
-  spawnFromCurrentGroup() {
+  buildRandomQueue(groups) {
+    const remaining = new Map();
+    for (const group of groups) {
+      if (!group?.type || !Number.isFinite(group.count) || group.count <= 0) continue;
+      remaining.set(group.type, (remaining.get(group.type) ?? 0) + Math.floor(group.count));
+    }
+
+    const queue = [];
+    let previousType = null;
+    while ([...remaining.values()].some(count => count > 0)) {
+      let available = [...remaining.entries()].filter(([type, count]) => count > 0 && type !== previousType);
+      if (!available.length) available = [...remaining.entries()].filter(([, count]) => count > 0);
+
+      const total = available.reduce((sum, [, count]) => sum + count, 0);
+      let pick = Math.random() * total;
+      let selectedType = available[available.length - 1][0];
+      for (const [type, count] of available) {
+        pick -= count;
+        if (pick < 0) {
+          selectedType = type;
+          break;
+        }
+      }
+
+      queue.push(selectedType);
+      remaining.set(selectedType, remaining.get(selectedType) - 1);
+      previousType = selectedType;
+    }
+    return queue;
+  }
+  spawnNextEnemy() {
     if (this.destroyed || !this.spawning) return;
-    const wave = this.waves[this.waveIndex];
-    const group = wave?.groups?.[this.groupIndex];
-    if (!group) { this.spawning = false; this.checkWaveCleared(); return; }
-    if (this.spawnedInGroup >= group.count) {
-      this.groupIndex += 1;
-      this.spawnedInGroup = 0;
-      this.schedule(wave.groupDelay ?? 700, () => this.spawnFromCurrentGroup());
+    if (this.spawnedInQueue >= this.spawnQueue.length) {
+      this.spawning = false;
+      this.checkWaveCleared();
       return;
     }
-    const enemy = this.scene.spawnEnemy(group.type);
-    if (enemy) { enemy.waveTracked = true; this.activeEnemies += 1; }
-    this.spawnedInGroup += 1;
-    this.schedule(group.interval ?? wave.spawnInterval ?? 2200, () => this.spawnFromCurrentGroup());
+
+    const type = this.spawnQueue[this.spawnedInQueue];
+    const enemy = this.scene.spawnEnemy(type);
+    if (enemy) {
+      enemy.waveTracked = true;
+      this.activeEnemies += 1;
+    }
+    this.spawnedInQueue += 1;
+
+    const wave = this.waves[this.waveIndex];
+    const delay = wave?.spawnInterval ?? 320;
+    this.schedule(delay, () => this.spawnNextEnemy());
   }
   onEnemyRemoved(enemy) {
     if (!enemy?.waveTracked) return;
