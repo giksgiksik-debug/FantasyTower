@@ -2,8 +2,8 @@
   "waves": [
     {
       "name": "Первые разведчики",
-      "spawnInterval": 2800,
-      "groupDelay": 900,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -14,8 +14,8 @@
     },
     {
       "name": "Новая угроза",
-      "spawnInterval": 2700,
-      "groupDelay": 850,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -30,8 +30,8 @@
     },
     {
       "name": "Быстрые крысы",
-      "spawnInterval": 2550,
-      "groupDelay": 800,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -46,8 +46,8 @@
     },
     {
       "name": "Смешанная атака",
-      "spawnInterval": 2450,
-      "groupDelay": 800,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -66,8 +66,8 @@
     },
     {
       "name": "Появление шамана",
-      "spawnInterval": 2350,
-      "groupDelay": 750,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -86,8 +86,8 @@
     },
     {
       "name": "Первый танк",
-      "spawnInterval": 2250,
-      "groupDelay": 750,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -110,8 +110,8 @@
     },
     {
       "name": "Шаманская поддержка",
-      "spawnInterval": 2150,
-      "groupDelay": 700,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -134,8 +134,8 @@
     },
     {
       "name": "Тяжёлый заслон",
-      "spawnInterval": 2050,
-      "groupDelay": 700,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -158,8 +158,8 @@
     },
     {
       "name": "Атака с флангов",
-      "spawnInterval": 1950,
-      "groupDelay": 650,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -186,8 +186,8 @@
     },
     {
       "name": "Натиск",
-      "spawnInterval": 1850,
-      "groupDelay": 650,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -214,8 +214,8 @@
     },
     {
       "name": "Большая орда",
-      "spawnInterval": 1750,
-      "groupDelay": 600,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -242,8 +242,8 @@
     },
     {
       "name": "Стальной прорыв",
-      "spawnInterval": 1650,
-      "groupDelay": 600,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -270,8 +270,8 @@
     },
     {
       "name": "Тёмная стая",
-      "spawnInterval": 1600,
-      "groupDelay": 550,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -298,8 +298,8 @@
     },
     {
       "name": "Последний рубеж",
-      "spawnInterval": 1500,
-      "groupDelay": 500,
+      "spawnInterval": 650,
+      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -326,7 +326,7 @@
     },
     {
       "name": "Финальная орда",
-      "spawnInterval": 1450,
+      "spawnInterval": 650,
       "groupDelay": 450,
       "intermission": 6500,
       "groups": [
