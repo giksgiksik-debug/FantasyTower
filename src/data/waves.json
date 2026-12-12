@@ -1,4 +1,356 @@
 {
-  "waves": [],
-  "_note": "Wave definitions are intentionally empty until the approved 15-wave design is provided."
+  "waves": [
+    {
+      "name": "Первые разведчики",
+      "spawnInterval": 2800,
+      "groupDelay": 900,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "name": "Новая угроза",
+      "spawnInterval": 2700,
+      "groupDelay": 850,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 5
+        },
+        {
+          "type": "rat_chief",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "name": "Быстрые крысы",
+      "spawnInterval": 2550,
+      "groupDelay": 800,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 4
+        },
+        {
+          "type": "rat_scout",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "name": "Смешанная атака",
+      "spawnInterval": 2450,
+      "groupDelay": 800,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 4
+        },
+        {
+          "type": "rat_chief",
+          "count": 3
+        },
+        {
+          "type": "rat_scout",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "name": "Появление шамана",
+      "spawnInterval": 2350,
+      "groupDelay": 750,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 5
+        },
+        {
+          "type": "rat_scout",
+          "count": 3
+        },
+        {
+          "type": "rat_shaman",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "name": "Первый танк",
+      "spawnInterval": 2250,
+      "groupDelay": 750,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 4
+        },
+        {
+          "type": "rat_chief",
+          "count": 3
+        },
+        {
+          "type": "rat_scout",
+          "count": 4
+        },
+        {
+          "type": "rat_tank",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "Шаманская поддержка",
+      "spawnInterval": 2150,
+      "groupDelay": 700,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 5
+        },
+        {
+          "type": "rat_chief",
+          "count": 4
+        },
+        {
+          "type": "rat_scout",
+          "count": 4
+        },
+        {
+          "type": "rat_shaman",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "name": "Тяжёлый заслон",
+      "spawnInterval": 2050,
+      "groupDelay": 700,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 5
+        },
+        {
+          "type": "rat_scout",
+          "count": 5
+        },
+        {
+          "type": "rat_shaman",
+          "count": 3
+        },
+        {
+          "type": "rat_tank",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "name": "Атака с флангов",
+      "spawnInterval": 1950,
+      "groupDelay": 650,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_chief",
+          "count": 4
+        },
+        {
+          "type": "rat_scout",
+          "count": 5
+        },
+        {
+          "type": "rat_warrior",
+          "count": 5
+        },
+        {
+          "type": "rat_shaman",
+          "count": 3
+        },
+        {
+          "type": "rat_tank",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "name": "Натиск",
+      "spawnInterval": 1850,
+      "groupDelay": 650,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 6
+        },
+        {
+          "type": "rat_chief",
+          "count": 5
+        },
+        {
+          "type": "rat_scout",
+          "count": 6
+        },
+        {
+          "type": "rat_shaman",
+          "count": 3
+        },
+        {
+          "type": "rat_tank",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "name": "Большая орда",
+      "spawnInterval": 1750,
+      "groupDelay": 600,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 6
+        },
+        {
+          "type": "rat_chief",
+          "count": 6
+        },
+        {
+          "type": "rat_scout",
+          "count": 6
+        },
+        {
+          "type": "rat_shaman",
+          "count": 4
+        },
+        {
+          "type": "rat_tank",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "name": "Стальной прорыв",
+      "spawnInterval": 1650,
+      "groupDelay": 600,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 7
+        },
+        {
+          "type": "rat_chief",
+          "count": 6
+        },
+        {
+          "type": "rat_scout",
+          "count": 7
+        },
+        {
+          "type": "rat_shaman",
+          "count": 4
+        },
+        {
+          "type": "rat_tank",
+          "count": 4
+        }
+      ]
+    },
+    {
+      "name": "Тёмная стая",
+      "spawnInterval": 1600,
+      "groupDelay": 550,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 7
+        },
+        {
+          "type": "rat_chief",
+          "count": 7
+        },
+        {
+          "type": "rat_scout",
+          "count": 8
+        },
+        {
+          "type": "rat_shaman",
+          "count": 5
+        },
+        {
+          "type": "rat_tank",
+          "count": 4
+        }
+      ]
+    },
+    {
+      "name": "Последний рубеж",
+      "spawnInterval": 1500,
+      "groupDelay": 500,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 8
+        },
+        {
+          "type": "rat_chief",
+          "count": 8
+        },
+        {
+          "type": "rat_scout",
+          "count": 8
+        },
+        {
+          "type": "rat_shaman",
+          "count": 6
+        },
+        {
+          "type": "rat_tank",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "name": "Финальная орда",
+      "spawnInterval": 1450,
+      "groupDelay": 450,
+      "intermission": 6500,
+      "groups": [
+        {
+          "type": "rat_warrior",
+          "count": 10
+        },
+        {
+          "type": "rat_chief",
+          "count": 8
+        },
+        {
+          "type": "rat_scout",
+          "count": 10
+        },
+        {
+          "type": "rat_shaman",
+          "count": 7
+        },
+        {
+          "type": "rat_tank",
+          "count": 6
+        }
+      ]
+    }
+  ]
 }
