@@ -17,7 +17,7 @@ const ENEMY_CONFIGS = Object.freeze({
   rat_chief:   { tier: 2, animated: true, animationPrefix: 'rat_chief', scale: 0.30625, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
   rat_scout:   { tier: 3, animated: true, animationPrefix: 'rat_scout', scale: 0.415625, hp: 28, reward: 6, duration: 16000, stepSpeed: 16, hop: 4, tilt: 5 },
   rat_shaman:  { tier: 4, animated: true, animationPrefix: 'rat_shaman', scale: 0.415625, hp: 105, reward: 22, duration: 24000, stepSpeed: 10, hop: 2, tilt: 3 },
-  rat_tank:    { tier: 5, animated: true, animationPrefix: 'rat_tank', scale: 0.4914, hp: 240, reward: 35, duration: 30000, stepSpeed: 6, hop: 1, tilt: 2 }
+  rat_tank:    { tier: 5, animated: true, animationPrefix: 'rat_tank', scale: 0.58968, hp: 240, reward: 35, duration: 30000, stepSpeed: 6, hop: 1, tilt: 2 }
 });
 const ENEMY_TYPES = Object.freeze(['rat_warrior', 'rat_chief', 'rat_scout', 'rat_shaman', 'rat_tank']);
 const TOWER_CARD_ORDER = ['archer', 'mage', 'ice', 'lightning'];
@@ -466,7 +466,7 @@ export default class GameScene extends Phaser.Scene {
     // Enemies use their container.y as the corresponding ground reference.
     // Reduce every tower's final display size by 10% while keeping the
     // same ground anchor and depth-sorting behavior.
-    const towerScale = isCatArcher ? 0.65189475 : 0.3519;
+    const towerScale = isCatArcher ? 0.586705275 : 0.3519;
     // Depth is determined by the shared ground-contact line, not sprite height.
     // This lets a rat in front of the tower render over it, and a rat behind it
     // remain occluded by the tower, regardless of either sprite's dimensions.
