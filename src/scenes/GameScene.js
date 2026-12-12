@@ -165,6 +165,8 @@ export default class GameScene extends Phaser.Scene {
       }
     }
 
+    this.updateEnemyAbilities(delta);
+
     for (const tower of this.towers) {
       const target = this.findBestTarget(tower.x, tower.y, tower.cfg.range, tower.targetMode);
       if (tower.isCatArcher) {
@@ -182,6 +184,76 @@ export default class GameScene extends Phaser.Scene {
     // visual Y-sorting. Re-sort its children so moving enemies pass behind
     // objects whose ground-contact point is farther down the isometric map.
     this.gameLayer?.sort('depth');
+  }
+
+  updateEnemyAbilities(delta) {
+    for (const enemy of this.enemies) {
+      if (!enemy.active || enemy.isDead) continue;
+
+      if (enemy.type === 'rat_scout' && enemy.isInvisible) {
+        enemy.stealthTimer = Math.max(0, enemy.stealthTimer - delta);
+        if (enemy.stealthTimer === 0) {
+          enemy.isInvisible = false;
+          enemy.sprite.setAlpha(1);
+        }
+      }
+
+      if (enemy.type === 'rat_shaman') {
+        enemy.shamanHealCooldown = Math.max(0, enemy.shamanHealCooldown - delta);
+        if (enemy.shamanHealCooldown === 0) {
+          const allies = this.enemies.filter((ally) =>
+            ally !== enemy && ally.active && !ally.isDead && ally.hp < ally.maxHp &&
+            Phaser.Math.Distance.Between(enemy.x, enemy.y, ally.x, ally.y) <= 120
+          );
+
+          if (allies.length) {
+            for (const ally of allies) {
+              ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * 0.15);
+              ally.hpFill.width = 40 * Math.max(0, ally.hp / ally.maxHp);
+
+              const healEffect = this.add.circle(ally.x, ally.y - 22, 8, 0x65ff91, 0.75)
+                .setStrokeStyle(2, 0xcaffd7, 0.95)
+                .setDepth(ally.y + 35);
+              this.gameLayer.add(healEffect);
+              this.tweens.add({
+                targets: healEffect,
+                y: healEffect.y - 22,
+                scale: 2.2,
+                alpha: 0,
+                duration: 520,
+                ease: 'Quad.easeOut',
+                onComplete: () => healEffect.destroy()
+              });
+            }
+
+            enemy.shamanHealCooldown = 12000;
+            const castEffect = this.add.circle(enemy.x, enemy.y - 12, 18, 0x55ee88, 0.18)
+              .setStrokeStyle(3, 0x8cffad, 0.9)
+              .setDepth(enemy.y + 36);
+            this.gameLayer.add(castEffect);
+            this.tweens.add({
+              targets: castEffect,
+              scale: 2.5,
+              alpha: 0,
+              duration: 650,
+              ease: 'Quad.easeOut',
+              onComplete: () => castEffect.destroy()
+            });
+          }
+        }
+      }
+
+      if (enemy.type === 'rat_tank') {
+        enemy.armorCooldown = Math.max(0, enemy.armorCooldown - delta);
+        if (enemy.isArmored) {
+          enemy.armorTimer = Math.max(0, enemy.armorTimer - delta);
+          if (enemy.armorTimer === 0) {
+            enemy.isArmored = false;
+            enemy.armorAura?.setVisible(false);
+          }
+        }
+      }
+    }
   }
 
   createTopHud() {
@@ -740,7 +812,7 @@ export default class GameScene extends Phaser.Scene {
     let best = null;
     let bestProgress = targetMode === 'first' ? -Infinity : Infinity;
     for (const enemy of this.enemies) {
-      if (!enemy.active || enemy.isDead) continue;
+      if (!enemy.active || enemy.isDead || enemy.isInvisible) continue;
       const distance = Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y - 15);
       if (distance > range) continue;
       // progress grows from the entrance (0) toward the exit (1).
@@ -816,7 +888,28 @@ export default class GameScene extends Phaser.Scene {
 
   damageEnemy(enemy, cfg) {
     if (enemy.isDead) return;
-    enemy.hp -= cfg.damage;
+
+    if (enemy.type === 'rat_tank' && !enemy.isArmored && enemy.armorCooldown <= 0) {
+      enemy.isArmored = true;
+      enemy.armorTimer = 3000;
+      enemy.armorCooldown = 10000;
+      enemy.armorAura?.setVisible(true);
+      const armorFlash = this.add.circle(enemy.x, enemy.y - 20, 24, 0xffd45c, 0.2)
+        .setStrokeStyle(3, 0xffe69a, 0.95)
+        .setDepth(enemy.y + 40);
+      this.gameLayer.add(armorFlash);
+      this.tweens.add({
+        targets: armorFlash,
+        scale: 2.1,
+        alpha: 0,
+        duration: 380,
+        ease: 'Quad.easeOut',
+        onComplete: () => armorFlash.destroy()
+      });
+    }
+
+    const damageMultiplier = enemy.isArmored ? 0.55 : 1;
+    enemy.hp -= cfg.damage * damageMultiplier;
     if (enemy.animated && enemy.hp > 0) {
       const prefix = enemy.animationPrefix || 'rat_chief';
       enemy.sprite.play(`${prefix}_hurt_${enemy.direction || 'S'}`, true);
@@ -887,13 +980,40 @@ export default class GameScene extends Phaser.Scene {
     const sprite = cfg.animated
       ? this.add.sprite(0, 0, `${animationPrefix}_walk`, 0).setOrigin(0.5, RAT_ORIGIN_Y).setScale(scale)
       : this.add.sprite(0, 0, 'game-atlas', cfg.frame).setOrigin(0.5, 0.92).setScale(scale);
+    const armorAura = type === 'rat_tank'
+      ? this.add.ellipse(0, -18, sprite.displayWidth * 0.95, sprite.displayHeight * 0.72, 0xffc94a, 0.12)
+          .setStrokeStyle(3, 0xffd45c, 0.9)
+          .setVisible(false)
+      : null;
     const hpY = -sprite.displayHeight * (cfg.animated ? RAT_ORIGIN_Y : 0.92) - 8;
     const hpBg = this.add.rectangle(0, hpY, 44, 6, 0x111111, 0.9).setStrokeStyle(1, 0x000000);
     const hpFill = this.add.rectangle(-21, hpY, 42, 4, 0xee3333).setOrigin(0, 0.5);
-    container.add([shadow, sprite, hpBg, hpFill]);
+    container.add([shadow, ...(armorAura ? [armorAura] : []), sprite, hpBg, hpFill]);
     this.gameLayer.add(container);
     container.setDepth(start.y);
-    Object.assign(container, { hp: cfg.hp, maxHp: cfg.hp, reward: cfg.reward, isDead: false, progress: 0.001, slowTimer: 0, sprite, hpFill, direction: 'S', animated: Boolean(cfg.animated), animationPrefix, tier: cfg.tier ?? null });
+    Object.assign(container, {
+      type,
+      hp: cfg.hp,
+      maxHp: cfg.hp,
+      reward: cfg.reward,
+      isDead: false,
+      progress: 0.001,
+      slowTimer: 0,
+      sprite,
+      hpFill,
+      armorAura,
+      direction: 'S',
+      animated: Boolean(cfg.animated),
+      animationPrefix,
+      tier: cfg.tier ?? null,
+      isInvisible: type === 'rat_scout',
+      stealthTimer: type === 'rat_scout' ? 3000 : 0,
+      shamanHealCooldown: 0,
+      isArmored: false,
+      armorTimer: 0,
+      armorCooldown: 0
+    });
+    if (container.isInvisible) sprite.setAlpha(0.28);
 
     const position = new Phaser.Math.Vector2();
     const tangent = new Phaser.Math.Vector2();
