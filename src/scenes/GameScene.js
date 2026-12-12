@@ -14,7 +14,7 @@ const MAP_TOP = 64;
 const GEM_TYPES = ['gem_purple', 'gem_yellow', 'gem_green', 'gem_blue', 'gem_red'];
 const ENEMY_CONFIGS = Object.freeze({
   rat_warrior: { tier: 1, animated: true, animationPrefix: 'rat_warrior', scale: 0.415625, hp: 45, reward: 10, duration: 23000, stepSpeed: 1, hop: 0, tilt: 0 },
-  rat_chief:   { tier: 2, animated: true, animationPrefix: 'rat_chief', scale: 0.30625, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
+  rat_chief:   { tier: 2, animated: true, animationPrefix: 'rat_chief', scale: 0.3675, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
   rat_scout:   { tier: 3, animated: true, animationPrefix: 'rat_scout', scale: 0.415625, hp: 28, reward: 6, duration: 16000, stepSpeed: 16, hop: 4, tilt: 5 },
   rat_shaman:  { tier: 4, animated: true, animationPrefix: 'rat_shaman', scale: 0.415625, hp: 105, reward: 22, duration: 24000, stepSpeed: 10, hop: 2, tilt: 3 },
   rat_tank:    { tier: 5, animated: true, animationPrefix: 'rat_tank', scale: 0.58968, hp: 240, reward: 35, duration: 30000, stepSpeed: 6, hop: 1, tilt: 2 }
