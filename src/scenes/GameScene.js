@@ -876,7 +876,7 @@ export default class GameScene extends Phaser.Scene {
 
     if (cfg.splashRadius > 0) {
       [...this.enemies].forEach((enemy) => {
-        if (!enemy.isDead &&
+        if (!enemy.isDead && !enemy.isInvisible &&
           Phaser.Math.Distance.Between(hitX, hitY, enemy.x, enemy.y - 15) <= cfg.splashRadius) {
           this.damageEnemy(enemy, cfg);
         }
@@ -892,7 +892,7 @@ export default class GameScene extends Phaser.Scene {
     if (enemy.type === 'rat_tank' && !enemy.isArmored && enemy.armorCooldown <= 0) {
       enemy.isArmored = true;
       enemy.armorTimer = 3000;
-      enemy.armorCooldown = 10000;
+      enemy.armorCooldown = 13000;
       enemy.armorAura?.setVisible(true);
       const armorFlash = this.add.circle(enemy.x, enemy.y - 20, 24, 0xffd45c, 0.2)
         .setStrokeStyle(3, 0xffe69a, 0.95)
