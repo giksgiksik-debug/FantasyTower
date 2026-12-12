@@ -6,6 +6,8 @@ import MapEditor from '../systems/MapEditor.js';
 import RiverEffects from '../systems/RiverEffects.js';
 import { RAT_ORIGIN_Y, ratDirection } from '../systems/RatAnimations.js';
 import { CAT_TOWER_DIRECTIONS, CAT_TOWER_ANIMS, catTowerDirectionIndex } from '../systems/CatArcher.js';
+import WaveManager from '../systems/WaveManager.js';
+import WAVE_CONFIG from '../data/waves.json';
 
 const DESIGN_WIDTH = 1280;
 const DESIGN_HEIGHT = 1024;
@@ -19,7 +21,6 @@ const ENEMY_CONFIGS = Object.freeze({
   rat_shaman:  { tier: 4, animated: true, animationPrefix: 'rat_shaman', scale: 0.415625, hp: 105, reward: 22, duration: 24000, stepSpeed: 10, hop: 2, tilt: 3 },
   rat_tank:    { tier: 5, animated: true, animationPrefix: 'rat_tank', scale: 0.58968, hp: 240, reward: 35, duration: 30000, stepSpeed: 6, hop: 1, tilt: 2 }
 });
-const ENEMY_TYPES = Object.freeze(['rat_warrior', 'rat_chief', 'rat_scout', 'rat_shaman', 'rat_tank']);
 const TOWER_CARD_ORDER = ['archer', 'mage', 'ice', 'lightning'];
 const CARD_STYLES = Object.freeze({
   archer: { accent: 0x38d96b, bgTint: 0x163824, label: 'Лучник' },
@@ -64,8 +65,7 @@ export default class GameScene extends Phaser.Scene {
     this.towerSettingsUi = null;
     this.enemies = [];
     this.enemyTweens = [];
-    this.enemySpawnIndex = 0;
-    this.enemyTimer = null;
+    this.waveManager = null;
     this.worldRoot = null;
     this.roadPath = null;
     this.mapEditor = null;
@@ -96,7 +96,8 @@ export default class GameScene extends Phaser.Scene {
     this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
-      if (this.enemyTimer) this.enemyTimer.remove(false);
+      this.waveManager?.destroy();
+      this.waveManager = null;
       this.enemyTweens.forEach((tween) => tween.stop());
       this.enemyTweens = [];
       this.mapEditor?.destroy();
@@ -135,12 +136,8 @@ export default class GameScene extends Phaser.Scene {
     this.createBottomUi();
 
     if (this.roadPath) {
-      this.enemyTimer = this.time.addEvent({
-        delay: 2800,
-        callback: () => this.spawnNextEnemy(),
-        loop: true
-      });
-      this.spawnNextEnemy();
+      this.waveManager = new WaveManager(this, WAVE_CONFIG);
+      this.waveManager.start();
     }
     if (!this.roadPath || !this.mapConfig.towerPads.length) this.showMapSetupHint();
   }
@@ -842,6 +839,7 @@ export default class GameScene extends Phaser.Scene {
     enemy.hpFill.width = 40 * Math.max(0, enemy.hp / enemy.maxHp);
     if (enemy.hp <= 0) {
       enemy.isDead = true;
+      this.waveManager?.onEnemyRemoved(enemy);
       this.gold += enemy.reward;
       this.updateHud();
       enemy.moveTween.stop();
@@ -870,17 +868,6 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
     this.roadPath = new Phaser.Curves.Spline(points.flatMap((point) => [point.x, point.y]));
-  }
-
-  spawnNextEnemy() {
-    if (!this.roadPath) return;
-    const type = ENEMY_TYPES[this.enemySpawnIndex % ENEMY_TYPES.length];
-    this.enemySpawnIndex += 1;
-    this.spawnEnemy(type);
-    if (this.enemySpawnIndex % 6 === 0 && this.waveNumber < this.maxWaves) {
-      this.waveNumber += 1;
-      this.waveGoalTitle?.setText(`Волна ${this.waveNumber}/${this.maxWaves}`);
-    }
   }
 
   spawnEnemy(type = 'rat_warrior') {
@@ -942,6 +929,7 @@ export default class GameScene extends Phaser.Scene {
         container.moveTween?.stop();
         const reachCastle = () => {
           if (!container.active) return;
+          this.waveManager?.onEnemyRemoved(container);
           this.castleHp = Math.max(0, this.castleHp - 1);
           this.updateHud();
           this.cameras.main.shake(180, 0.008);
