@@ -9,8 +9,11 @@ export default class BootScene extends Phaser.Scene {
     this.load.on('loaderror', (file) => {
       if (String(file.key).startsWith('rat_')) {
         console.error('[Rat enemy] Failed to load sprite sheet:', file.key, file.src);
+      } else if (file.key === 'cat_archer_shot') {
+        console.error('[Cat archer] Failed to load shot sound:', file.src);
       }
     });
+    this.load.audio('cat_archer_shot', '/assets/audio/cat_archer_shot.mp3');
     this.load.image('world-map', '/assets/maps/world-map-new.webp');
     this.load.image('tower-pad-inactive', '/assets/tower-pads/tower_pad_inactive.png');
     this.load.image('tower-pad-active', '/assets/tower-pads/tower_pad_active.png');
