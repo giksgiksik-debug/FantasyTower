@@ -98,6 +98,12 @@ export default class GameScene extends Phaser.Scene {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
       this.waveManager?.destroy();
       this.waveManager = null;
+      this.towers.forEach((tower) => {
+        tower.shotSound?.stop();
+        tower.shotSound?.destroy();
+        tower.shotSound = null;
+        tower.attackTimer?.remove(false);
+      });
       this.enemyTweens.forEach((tween) => tween.stop());
       this.enemyTweens = [];
       this.mapEditor?.destroy();
@@ -296,11 +302,13 @@ export default class GameScene extends Phaser.Scene {
     this.isPaused = !this.isPaused;
     if (this.isPaused) {
       this.tweens.pauseAll();
+      this.sound.pauseAll();
       this.time.timeScale = 0;
       button?.setTint(0xffaa44);
     } else {
       this.time.timeScale = 1;
       this.tweens.resumeAll();
+      this.sound.resumeAll();
       button?.clearTint();
     }
   }
@@ -552,7 +560,9 @@ export default class GameScene extends Phaser.Scene {
     const tower = {
       x: pad.x, y: pad.y - 18, cfg: { ...cfg }, baseCfg: { ...cfg }, sprite,
       lastShotTime: 0, isCatArcher, directionIndex: 0, attackState: 'idle',
-      attackTimer: null, target: null, targetMode: 'first', level: 1, pad
+      attackTimer: null, target: null, targetMode: 'first', level: 1, pad,
+      shotSound: isCatArcher && this.cache.audio.exists('cat_archer_shot')
+        ? this.sound.add('cat_archer_shot') : null
     };
     sprite.setInteractive({ useHandCursor: true });
     sprite.on('pointerdown', () => this.openTowerSettings(tower));
@@ -715,8 +725,29 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
+  getCatArcherAttackTiming(tower) {
+    const drawMs = (CAT_TOWER_ANIMS.draw.frames / CAT_TOWER_ANIMS.draw.fps) * 1000;
+    const holdMs = 260;
+    const releaseMs = (CAT_TOWER_ANIMS.release.frames / CAT_TOWER_ANIMS.release.fps) * 1000;
+    const baseCycleMs = drawMs + holdMs + releaseMs;
+    const cycleMs = Math.max(1, tower.cfg.fireRate);
+    return { drawMs, holdMs, releaseMs, cycleMs, animationSpeed: baseCycleMs / cycleMs };
+  }
+
+  playCatArcherShotSound(tower, cycleMs) {
+    const sound = tower.shotSound;
+    if (!sound) return;
+    const durationSeconds = sound.duration;
+    if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return;
+    const playbackRate = Phaser.Math.Clamp(durationSeconds / (cycleMs / 1000), 0.5, 8);
+    if (sound.isPlaying) sound.stop();
+    sound.play({ rate: playbackRate });
+  }
+
   startCatArcherAttack(tower) {
     if (!tower.sprite.active || !tower.target || tower.attackState !== 'idle') return;
+    const timing = this.getCatArcherAttackTiming(tower);
+    this.playCatArcherShotSound(tower, timing.cycleMs);
     tower.attackState = 'draw';
     this.playCatTowerAnimation(tower, 'draw', tower.directionIndex);
     // Use explicit state timers rather than animationcomplete: changing aim rows
@@ -724,7 +755,7 @@ export default class GameScene extends Phaser.Scene {
     // Phaser's animationcomplete event.
     tower.attackTimer?.remove(false);
     tower.attackTimer = this.time.delayedCall(
-      (CAT_TOWER_ANIMS.draw.frames / CAT_TOWER_ANIMS.draw.fps) * 1000,
+      timing.drawMs / timing.animationSpeed,
       () => {
         if (!tower.sprite.active) return;
         if (!tower.target || tower.target.isDead) {
@@ -734,7 +765,7 @@ export default class GameScene extends Phaser.Scene {
         }
         tower.attackState = 'hold';
         this.playCatTowerAnimation(tower, 'hold', tower.directionIndex);
-        tower.attackTimer = this.time.delayedCall(260, () => {
+        tower.attackTimer = this.time.delayedCall(timing.holdMs / timing.animationSpeed, () => {
           if (!tower.sprite.active) return;
           if (!tower.target || tower.target.isDead) {
             tower.attackState = 'idle';
@@ -746,7 +777,7 @@ export default class GameScene extends Phaser.Scene {
           this.playCatTowerAnimation(tower, 'release', tower.directionIndex);
           this.spawnCatArrow(tower, shotTarget, tower.directionIndex);
           tower.attackTimer = this.time.delayedCall(
-            (CAT_TOWER_ANIMS.release.frames / CAT_TOWER_ANIMS.release.fps) * 1000,
+            timing.releaseMs / timing.animationSpeed,
             () => {
               if (!tower.sprite.active) return;
               tower.attackState = 'idle';
@@ -760,6 +791,8 @@ export default class GameScene extends Phaser.Scene {
 
   playCatTowerAnimation(tower, state, directionIndex, startFrame = 0) {
     const direction = CAT_TOWER_DIRECTIONS[directionIndex] || 'S';
+    tower.sprite.anims.timeScale = state === 'idle'
+      ? 1 : this.getCatArcherAttackTiming(tower).animationSpeed;
     const key = `cat_tower_${state}_${direction}`;
     if (!tower.sprite.anims.currentAnim || tower.sprite.anims.currentAnim.key !== key) {
       tower.sprite.play({ key, startFrame });
