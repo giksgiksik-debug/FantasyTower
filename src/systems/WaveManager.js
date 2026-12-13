@@ -32,9 +32,11 @@ export default class WaveManager {
   }
   buildRandomQueue(groups) {
     const remaining = new Map();
+    let finalBossCount = 0;
     for (const group of groups) {
       if (!group?.type || !Number.isFinite(group.count) || group.count <= 0) continue;
-      remaining.set(group.type, (remaining.get(group.type) ?? 0) + Math.floor(group.count));
+      if (group.type === 'rat_king') finalBossCount += Math.floor(group.count);
+      else remaining.set(group.type, (remaining.get(group.type) ?? 0) + Math.floor(group.count));
     }
 
     const queue = [];
@@ -58,6 +60,7 @@ export default class WaveManager {
       remaining.set(selectedType, remaining.get(selectedType) - 1);
       previousType = selectedType;
     }
+    for (let i = 0; i < finalBossCount; i++) queue.push('rat_king');
     return queue;
   }
   spawnNextEnemy() {
