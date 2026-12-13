@@ -19,7 +19,9 @@ const ENEMY_CONFIGS = Object.freeze({
   rat_chief:   { tier: 2, animated: true, animationPrefix: 'rat_chief', scale: 0.3675, hp: 70, reward: 15, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
   rat_scout:   { tier: 3, animated: true, animationPrefix: 'rat_scout', scale: 0.415625, hp: 28, reward: 6, duration: 16000, stepSpeed: 16, hop: 4, tilt: 5 },
   rat_shaman:  { tier: 4, animated: true, animationPrefix: 'rat_shaman', scale: 0.415625, hp: 105, reward: 22, duration: 24000, stepSpeed: 10, hop: 2, tilt: 3 },
-  rat_tank:    { tier: 5, animated: true, animationPrefix: 'rat_tank', scale: 0.58968, hp: 240, reward: 35, duration: 30000, stepSpeed: 6, hop: 1, tilt: 2 }
+  rat_tank:      { tier: 5, animated: true, animationPrefix: 'rat_tank', scale: 0.58968, hp: 240, reward: 35, duration: 30000, stepSpeed: 6, hop: 1, tilt: 2 },
+  rat_kamikaze:  { tier: 6, animated: true, animationPrefix: 'rat_kamikaze', scale: 0.43, hp: 58, reward: 18, duration: 11500, stepSpeed: 20, hop: 3, tilt: 4, castleDamage: 3 },
+  rat_king:      { tier: 7, animated: true, animationPrefix: 'rat_king', scale: 0.68, hp: 1600, reward: 200, duration: 42000, stepSpeed: 4, hop: 0, tilt: 1, castleDamage: 3 }
 });
 const TOWER_CARD_ORDER = ['archer', 'mage', 'ice', 'lightning'];
 const CARD_STYLES = Object.freeze({
@@ -987,6 +989,41 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
+  createKamikazeExplosion(enemy) {
+    const x = enemy.x;
+    const y = enemy.y - 20;
+    const blast = this.add.circle(x, y, 14, 0xff8a24, 0.78)
+      .setStrokeStyle(4, 0xffe18a, 1)
+      .setDepth(enemy.y + 80);
+    this.gameLayer.add(blast);
+    this.tweens.add({
+      targets: blast,
+      radius: 92,
+      scale: 5.5,
+      alpha: 0,
+      duration: 420,
+      ease: 'Cubic.easeOut',
+      onComplete: () => blast.destroy()
+    });
+
+    for (let i = 0; i < 10; i++) {
+      const angle = (Math.PI * 2 * i) / 10;
+      const spark = this.add.circle(x, y, Phaser.Math.Between(3, 6), i % 2 ? 0xffd45c : 0xff6a24, 1)
+        .setDepth(enemy.y + 82);
+      this.gameLayer.add(spark);
+      this.tweens.add({
+        targets: spark,
+        x: x + Math.cos(angle) * Phaser.Math.Between(38, 76),
+        y: y + Math.sin(angle) * Phaser.Math.Between(28, 62),
+        alpha: 0,
+        scale: 0.2,
+        duration: Phaser.Math.Between(260, 420),
+        ease: 'Quad.easeOut',
+        onComplete: () => spark.destroy()
+      });
+    }
+  }
+
   createRoadPath() {
     const points = this.mapConfig.roadPoints || [];
     if (points.length < 2) {
@@ -1083,9 +1120,11 @@ export default class GameScene extends Phaser.Scene {
         const reachCastle = () => {
           if (!container.active) return;
           this.waveManager?.onEnemyRemoved(container);
-          this.castleHp = Math.max(0, this.castleHp - 1);
+          const castleDamage = cfg.castleDamage ?? 1;
+          this.castleHp = Math.max(0, this.castleHp - castleDamage);
           this.updateHud();
-          this.cameras.main.shake(180, 0.008);
+          if (type === 'rat_kamikaze') this.createKamikazeExplosion(container);
+          this.cameras.main.shake(type === 'rat_kamikaze' ? 320 : 180, type === 'rat_kamikaze' ? 0.014 : 0.008);
           this.enemies = this.enemies.filter((item) => item !== container);
           this.enemyTweens = this.enemyTweens.filter((item) => item !== moveTween);
           container.destroy();
