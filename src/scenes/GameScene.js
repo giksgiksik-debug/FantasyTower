@@ -54,6 +54,7 @@ export default class GameScene extends Phaser.Scene {
     this.waveNumber = 1;
     this.maxWaves = 15;
     this.isPaused = false;
+    this.isGameOver = false;
     this.gemSelectCursor = null;
     this.spellBtnBg = null;
     this.spellBtnText = null;
@@ -163,7 +164,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   update(time, delta) {
-    if (this.isPaused) return;
+    if (this.isPaused || this.isGameOver) return;
     for (const enemy of this.enemies) {
       if (enemy.isDead || enemy.slowTimer <= 0) continue;
       enemy.slowTimer -= delta;
@@ -989,6 +990,41 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
+  showDefeatScreen(message) {
+    if (this.isGameOver) return;
+    this.isGameOver = true;
+    this.waveManager?.destroy();
+    this.waveManager = null;
+    this.enemyTweens.forEach((tween) => tween.stop());
+    this.enemyTweens = [];
+    this.towers.forEach((tower) => tower.attackTimer?.remove(false));
+
+    const overlay = this.add.rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT, 0x080b12, 0.86)
+      .setOrigin(0)
+      .setDepth(3000)
+      .setInteractive();
+    const title = this.add.text(DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 54, 'ПОРАЖЕНИЕ', {
+      fontFamily: 'Arial',
+      fontSize: '58px',
+      fontStyle: 'bold',
+      color: '#ff5b50',
+      stroke: '#260b0b',
+      strokeThickness: 8,
+      align: 'center'
+    }).setOrigin(0.5).setDepth(3001);
+    const subtitle = this.add.text(DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 + 24, message, {
+      fontFamily: 'Arial',
+      fontSize: '25px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+      stroke: '#000000',
+      strokeThickness: 5,
+      align: 'center',
+      wordWrap: { width: 900 }
+    }).setOrigin(0.5).setDepth(3001);
+    this.uiLayer.add([overlay, title, subtitle]);
+  }
+
   createKamikazeExplosion(enemy) {
     const x = enemy.x;
     const y = enemy.y - 20;
@@ -1120,6 +1156,13 @@ export default class GameScene extends Phaser.Scene {
         const reachCastle = () => {
           if (!container.active) return;
           this.waveManager?.onEnemyRemoved(container);
+          if (type === 'rat_king') {
+            this.showDefeatScreen('КРЫСИНЫЙ КОРОЛЬ ДОБРАЛСЯ ДО ЗАМКА');
+            this.enemies = this.enemies.filter((item) => item !== container);
+            this.enemyTweens = this.enemyTweens.filter((item) => item !== moveTween);
+            container.destroy();
+            return;
+          }
           const castleDamage = cfg.castleDamage ?? 1;
           this.castleHp = Math.max(0, this.castleHp - castleDamage);
           this.updateHud();
