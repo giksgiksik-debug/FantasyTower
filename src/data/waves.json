@@ -129,6 +129,10 @@
         {
           "type": "rat_shaman",
           "count": 2
+        },
+        {
+          "type": "rat_kamikaze",
+          "count": 1
         }
       ]
     },
@@ -153,6 +157,10 @@
         {
           "type": "rat_tank",
           "count": 2
+        },
+        {
+          "type": "rat_kamikaze",
+          "count": 1
         }
       ]
     },
@@ -181,6 +189,10 @@
         {
           "type": "rat_tank",
           "count": 2
+        },
+        {
+          "type": "rat_kamikaze",
+          "count": 1
         }
       ]
     },
@@ -208,6 +220,10 @@
         },
         {
           "type": "rat_tank",
+          "count": 2
+        },
+        {
+          "type": "rat_kamikaze",
           "count": 2
         }
       ]
@@ -237,6 +253,10 @@
         {
           "type": "rat_tank",
           "count": 3
+        },
+        {
+          "type": "rat_kamikaze",
+          "count": 2
         }
       ]
     },
@@ -265,6 +285,10 @@
         {
           "type": "rat_tank",
           "count": 4
+        },
+        {
+          "type": "rat_kamikaze",
+          "count": 2
         }
       ]
     },
@@ -293,6 +317,10 @@
         {
           "type": "rat_tank",
           "count": 4
+        },
+        {
+          "type": "rat_kamikaze",
+          "count": 3
         }
       ]
     },
@@ -321,11 +349,15 @@
         {
           "type": "rat_tank",
           "count": 5
+        },
+        {
+          "type": "rat_kamikaze",
+          "count": 3
         }
       ]
     },
     {
-      "name": "Финальная орда",
+      "name": "Финальная битва — Крысиный король",
       "spawnInterval": 320,
       "groupDelay": 450,
       "intermission": 6500,
@@ -349,6 +381,14 @@
         {
           "type": "rat_tank",
           "count": 6
+        },
+        {
+          "type": "rat_kamikaze",
+          "count": 3
+        },
+        {
+          "type": "rat_king",
+          "count": 1
         }
       ]
     }
