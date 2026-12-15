@@ -882,6 +882,11 @@ export default class GameScene extends Phaser.Scene {
   playCatArtilleryAnimation(tower, state, directionIndex, startFrame = 0) {
     const direction = CAT_ARTILLERY_DIRECTIONS[directionIndex] || 'S';
     const key = `cat_artillery_${state}_${direction}`;
+    const cycleScale = Math.max(0.5, (
+      CAT_ARTILLERY_ANIMS.load.frames / CAT_ARTILLERY_ANIMS.load.fps +
+      0.25 + CAT_ARTILLERY_ANIMS.fire.frames / CAT_ARTILLERY_ANIMS.fire.fps
+    ) / (tower.cfg.fireRate / 1000));
+    tower.sprite.anims.timeScale = state === 'idle' ? 1 : cycleScale;
     if (!tower.sprite.anims.currentAnim || tower.sprite.anims.currentAnim.key !== key) {
       tower.sprite.play({ key, startFrame });
     }

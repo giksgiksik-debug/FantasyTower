@@ -14,7 +14,7 @@ export const CAT_ARTILLERY = {
   explosion: { frame: 128, frames: 8, fps: 16 },
 };
 
-export function preloadCatArtillery(scene, path = '/assets/towers/cat_artillery/') {
+export function preloadCatArtillery(scene, path = '/assets/towers/cat_artillery/spritesheets/') {
   for (const name of Object.keys(CAT_ARTILLERY.anims)) {
     scene.load.spritesheet(`cat_artillery_${name}`, `${path}cat_artillery_${name}.png`, {
       frameWidth: CAT_ARTILLERY.frame,
