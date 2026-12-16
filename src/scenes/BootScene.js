@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { createRatAnimations } from '../systems/RatAnimations.js';
 import { createCatTowerAnimations, loadCatTowerAssets } from '../systems/CatArcher.js';
-import { createCatArtilleryAnimations, loadCatArtilleryAssets } from '../systems/CatArtillery.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() { super('BootScene'); }
@@ -21,7 +20,6 @@ export default class BootScene extends Phaser.Scene {
     this.load.atlas('game-atlas', '/assets/phaser-assets/atlas.png', '/assets/phaser-assets/atlas.json');
     this.load.json('eraser-runtime-manifest', '/assets/eraser/runtime-manifest.json');
     loadCatTowerAssets(this);
-    loadCatArtilleryAssets(this);
     const base = '/assets/rat/rat_sprites/';
     for (const prefix of ['rat_warrior', 'rat_chief', 'rat_scout', 'rat_shaman', 'rat_tank', 'rat_kamikaze', 'rat_king']) {
       for (const name of ['idle', 'walk', 'attack', 'hurt', 'death']) {
@@ -43,7 +41,6 @@ export default class BootScene extends Phaser.Scene {
       createRatAnimations(this, prefix);
     }
     createCatTowerAnimations(this);
-    createCatArtilleryAnimations(this);
     this.scene.start('GameScene');
   }
 }
