@@ -6,6 +6,7 @@ import MapEditor from '../systems/MapEditor.js';
 import RiverEffects from '../systems/RiverEffects.js';
 import { RAT_ORIGIN_Y, ratDirection } from '../systems/RatAnimations.js';
 import { CAT_TOWER_DIRECTIONS, CAT_TOWER_ANIMS, catTowerDirectionIndex } from '../systems/CatArcher.js';
+import { CAT_ARTILLERY_DIRECTIONS, CAT_ARTILLERY_ANIMS, CAT_ARTILLERY_MUZZLE, catArtilleryDirectionIndex } from '../systems/CatArtillery.js';
 import WaveManager from '../systems/WaveManager.js';
 import WAVE_CONFIG from '../data/waves.json';
 
@@ -23,9 +24,10 @@ const ENEMY_CONFIGS = Object.freeze({
   rat_kamikaze:  { tier: 6, animated: true, animationPrefix: 'rat_kamikaze', scale: 0.43, hp: 58, reward: 18, duration: 11500, stepSpeed: 20, hop: 3, tilt: 4, castleDamage: 3 },
   rat_king:      { tier: 7, animated: true, animationPrefix: 'rat_king', scale: 0.68, hp: 1600, reward: 200, duration: 42000, stepSpeed: 4, hop: 0, tilt: 1, castleDamage: 3 }
 });
-const TOWER_CARD_ORDER = ['archer'];
+const TOWER_CARD_ORDER = ['archer', 'artillery'];
 const CARD_STYLES = Object.freeze({
   archer: { accent: 0x38d96b, bgTint: 0x163824, label: 'Лучник' },
+  artillery: { accent: 0xffa34d, bgTint: 0x3b2818, label: 'Артиллерия' },
 });
 const GEM_COLORS = Object.freeze({
   gem_purple: 0xc855ff, gem_yellow: 0xffd633, gem_green: 0x38e06b,
@@ -177,6 +179,10 @@ export default class GameScene extends Phaser.Scene {
       const target = this.findBestTarget(tower.x, tower.y, tower.cfg.range, tower.targetMode);
       if (tower.isCatArcher) {
         this.updateCatArcher(tower, target, time);
+        continue;
+      }
+      if (tower.isCatArtillery) {
+        this.updateCatArtillery(tower, target, time);
         continue;
       }
       if (time - tower.lastShotTime < tower.cfg.fireRate) continue;
@@ -393,7 +399,9 @@ export default class GameScene extends Phaser.Scene {
       card.fillRoundedRect(-164, -36, 328, 72, 8);
       card.lineStyle(2, style.accent, 0.95);
       card.strokeRoundedRect(-164, -36, 328, 72, 8);
-      const icon = this.add.sprite(-125, 0, 'cat_tower_idle', 0).setOrigin(0.5).setScale(0.24);
+      const icon = key === 'artillery'
+        ? this.add.sprite(-125, 0, 'cat_artillery_idle', 0).setOrigin(0.5, 0.7768).setScale(0.24)
+        : this.add.sprite(-125, 0, 'cat_tower_idle', 0).setOrigin(0.5).setScale(0.24);
       const name = this.add.text(-86, -15, style.label, {
         fontSize: '15px', fontFamily: 'Arial', fontStyle: 'bold',
         color: '#ffffff', stroke: '#000000', strokeThickness: 2
@@ -539,11 +547,12 @@ export default class GameScene extends Phaser.Scene {
     pad.glow.setVisible(false);
     pad.ring.setVisible(false);
     const isCatArcher = cfg.id === 'archer';
+    const isCatArtillery = cfg.id === 'artillery';
     // Sort by the sprite's actual ground-contact point (its configured origin).
     // Enemies use their container.y as the corresponding ground reference.
     // Reduce every tower's final display size by 10% while keeping the
     // same ground anchor and depth-sorting behavior.
-    const towerScale = isCatArcher ? 0.586705275 : 0.3519;
+    const towerScale = (isCatArcher || isCatArtillery) ? 0.586705275 : 0.3519;
     // Depth is determined by the shared ground-contact line, not sprite height.
     // This lets a rat in front of the tower render over it, and a rat behind it
     // remain occluded by the tower, regardless of either sprite's dimensions.
@@ -551,15 +560,18 @@ export default class GameScene extends Phaser.Scene {
     const sprite = isCatArcher
       ? this.add.sprite(pad.x, towerGroundY, 'cat_tower_idle', 0)
           .setOrigin(0.4866, 0.7768).setScale(towerScale).setDepth(towerGroundY)
-      : this.add.sprite(pad.x, towerGroundY, 'game-atlas', cfg.frame)
-          .setOrigin(0.5, 0.85).setScale(0.1).setDepth(towerGroundY);
+      : isCatArtillery
+        ? this.add.sprite(pad.x, towerGroundY, 'cat_artillery_idle', 0)
+            .setOrigin(0.4866, 0.7768).setScale(towerScale).setDepth(towerGroundY)
+        : this.add.sprite(pad.x, towerGroundY, 'game-atlas', cfg.frame)
+            .setOrigin(0.5, 0.85).setScale(0.1).setDepth(towerGroundY);
     this.gameLayer.add(sprite);
-    this.tweens.add({ targets: sprite, scaleX: isCatArcher ? towerScale : 0.3519,
-      scaleY: isCatArcher ? towerScale : 0.3519,
+    this.tweens.add({ targets: sprite, scaleX: (isCatArcher || isCatArtillery) ? towerScale : 0.3519,
+      scaleY: (isCatArcher || isCatArtillery) ? towerScale : 0.3519,
       duration: 240, ease: 'Back.easeOut' });
     const tower = {
       x: pad.x, y: pad.y - 18, cfg: { ...cfg }, baseCfg: { ...cfg }, sprite,
-      lastShotTime: 0, isCatArcher,
+      lastShotTime: 0, isCatArcher, isCatArtillery, directionIndex: 0, attackState: 'idle',
       attackTimer: null, target: null, targetMode: 'first', level: 1, pad,
       shotSound: isCatArcher && this.cache.audio.exists('cat_archer_shot')
         ? this.sound.add('cat_archer_shot') : null
@@ -567,6 +579,7 @@ export default class GameScene extends Phaser.Scene {
     sprite.setInteractive({ useHandCursor: true });
     sprite.on('pointerdown', () => this.openTowerSettings(tower));
     if (isCatArcher) sprite.play('cat_tower_idle_S');
+    if (isCatArtillery) sprite.play('cat_artillery_idle_S');
     this.towers.push(tower);
     this.selectedTowerKey = null;
     this.updateHud();
@@ -836,6 +849,105 @@ export default class GameScene extends Phaser.Scene {
           this.gameLayer.add(flash);
           this.tweens.add({ targets: flash, scale: 2.2, alpha: 0, duration: 180,
             onComplete: () => flash.destroy() });
+        }
+      }
+    });
+  }
+
+
+  updateCatArtillery(tower, target, time) {
+    if (!tower.sprite.active) return;
+    if (target && tower.attackState === 'idle') {
+      tower.target = target;
+      tower.directionIndex = catArtilleryDirectionIndex(target.x - tower.x, (target.y - 15) - tower.y);
+      if (time - tower.lastShotTime >= tower.cfg.fireRate) this.startCatArtilleryAttack(tower);
+      else this.playCatArtilleryAnimation(tower, 'idle', tower.directionIndex);
+    } else if (tower.attackState === 'idle') {
+      tower.target = null;
+      this.playCatArtilleryAnimation(tower, 'idle', tower.directionIndex);
+    }
+  }
+
+  playCatArtilleryAnimation(tower, state, directionIndex) {
+    const direction = CAT_ARTILLERY_DIRECTIONS[directionIndex] || 'S';
+    const key = `cat_artillery_${state}_${direction}`;
+    tower.sprite.anims.timeScale = 1;
+    if (tower.sprite.anims.currentAnim?.key !== key) tower.sprite.play(key);
+  }
+
+  startCatArtilleryAttack(tower) {
+    if (!tower.sprite.active || !tower.target?.active || tower.target.isDead || tower.attackState !== 'idle') return;
+    tower.lastShotTime = this.time.now;
+    tower.attackTarget = tower.target;
+    tower.attackState = 'load';
+    this.playCatArtilleryAnimation(tower, 'load', tower.directionIndex);
+    tower.attackTimer?.remove(false);
+    tower.sprite.once('animationcomplete', this.onCatArtilleryLoadComplete, this);
+    tower._artilleryLoadHandler = true;
+  }
+
+  onCatArtilleryLoadComplete(animation, frame, sprite) {
+    const tower = this.towers.find((item) => item.sprite === sprite && item.isCatArtillery);
+    if (!tower || tower.attackState !== 'load') return;
+    tower.attackState = 'hold';
+    this.playCatArtilleryAnimation(tower, 'hold', tower.directionIndex);
+    tower.attackTimer = this.time.delayedCall(250, () => {
+      if (!tower.sprite.active || tower.attackState !== 'hold') return;
+      const target = tower.attackTarget;
+      tower.attackState = 'fire';
+      this.playCatArtilleryAnimation(tower, 'fire', tower.directionIndex);
+      this.spawnCatArtilleryShell(tower, target, tower.directionIndex);
+      tower.sprite.once('animationcomplete', () => {
+        if (!tower.sprite.active) return;
+        tower.attackState = 'idle';
+        tower.attackTarget = null;
+        this.playCatArtilleryAnimation(tower, 'idle', tower.directionIndex);
+      });
+    });
+  }
+
+  spawnCatArtilleryShell(tower, target, directionIndex) {
+    if (!target?.active || target.isDead) return;
+    const muzzle = CAT_ARTILLERY_MUZZLE[directionIndex] || CAT_ARTILLERY_MUZZLE[0];
+    const scaleX = tower.sprite.scaleX;
+    const scaleY = tower.sprite.scaleY;
+    const startX = tower.sprite.x + (muzzle[0] - 109) * scaleX;
+    const startY = tower.sprite.y + (muzzle[1] - 174) * scaleY;
+    const shell = this.add.sprite(startX, startY, 'cat_artillery_cannonball', directionIndex)
+      .setOrigin(0.5).setScale(0.72).setDepth(startY + 120);
+    this.gameLayer.add(shell);
+    const flightTarget = target;
+    const initialDistance = Phaser.Math.Distance.Between(startX, startY, target.x, target.y - 18);
+    const flightTime = Math.max(180, initialDistance / tower.cfg.projectileSpeed * 1000);
+    this.tweens.add({
+      targets: shell,
+      duration: flightTime,
+      ease: 'Quad.easeIn',
+      onUpdate: (tween) => {
+        const live = flightTarget.active && !flightTarget.isDead;
+        const endX = live ? flightTarget.x : shell.x;
+        const endY = live ? flightTarget.y - 18 : shell.y;
+        const p = tween.progress;
+        shell.setPosition(
+          Phaser.Math.Linear(startX, endX, p),
+          Phaser.Math.Linear(startY, endY, p) - Math.sin(p * Math.PI) * 72
+        );
+        shell.setDepth(shell.y + 120);
+      },
+      onComplete: () => {
+        const hitX = flightTarget.active && !flightTarget.isDead ? flightTarget.x : shell.x;
+        const hitY = flightTarget.active && !flightTarget.isDead ? flightTarget.y - 18 : shell.y;
+        shell.destroy();
+        const blast = this.add.sprite(hitX, hitY + 8, 'cat_artillery_explosion', 0)
+          .setOrigin(0.5).setScale(0.8).setDepth(hitY + 140);
+        this.gameLayer.add(blast);
+        blast.play('cat_artillery_explosion_boom');
+        blast.once('animationcomplete', () => blast.destroy());
+        for (const enemy of [...this.enemies]) {
+          if (!enemy.active || enemy.isDead || enemy.isInvisible) continue;
+          if (Phaser.Math.Distance.Between(hitX, hitY, enemy.x, enemy.y - 15) <= tower.cfg.splashRadius) {
+            this.damageEnemy(enemy, tower.cfg);
+          }
         }
       }
     });
