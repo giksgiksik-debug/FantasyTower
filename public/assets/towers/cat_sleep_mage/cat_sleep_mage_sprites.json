@@ -1,0 +1,209 @@
+{
+  "asset": "cat_sleep_mage",
+  "model": "cat sleep mage crescent-wand tower (rigged & animated: slow/DoT rings + 2s sleep stun shot)",
+  "frame": {
+    "width": 224,
+    "height": 224
+  },
+  "anchor_px": [
+    109,
+    174
+  ],
+  "phaser_origin": {
+    "x": 0.4866,
+    "y": 0.7768
+  },
+  "camera": {
+    "projection": "orthographic",
+    "azimuth_deg": 45.0,
+    "elevation_deg": 30.0,
+    "tile_ratio": "2:1 (e.g. 64x32 tiles)"
+  },
+  "pixels_per_world_unit": 200.0,
+  "tower_height_world_units": 0.8741,
+  "pixel_bounds_all_frames": [
+    24.5,
+    0.5,
+    193.5,
+    214.8
+  ],
+  "directions_row_order": [
+    "S",
+    "SSW",
+    "SW",
+    "WSW",
+    "W",
+    "WNW",
+    "NW",
+    "NNW",
+    "N",
+    "NNE",
+    "NE",
+    "ENE",
+    "E",
+    "ESE",
+    "SE",
+    "SSE"
+  ],
+  "animations": {
+    "idle": {
+      "file": "cat_sleep_mage_idle.png",
+      "frames": 8,
+      "fps": 6,
+      "loop": true,
+      "sheet_size_px": [
+        1792,
+        3584
+      ],
+      "columns": 8,
+      "rows": 16
+    },
+    "charge": {
+      "file": "cat_sleep_mage_charge.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false,
+      "sheet_size_px": [
+        1792,
+        3584
+      ],
+      "columns": 8,
+      "rows": 16
+    },
+    "hold": {
+      "file": "cat_sleep_mage_hold.png",
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "sheet_size_px": [
+        896,
+        3584
+      ],
+      "columns": 4,
+      "rows": 16
+    },
+    "fire": {
+      "file": "cat_sleep_mage_fire.png",
+      "frames": 8,
+      "fps": 14,
+      "loop": false,
+      "sheet_size_px": [
+        1792,
+        3584
+      ],
+      "columns": 8,
+      "rows": 16
+    }
+  },
+  "state_machine": "Aura: loop sleep_ring at tower base for slow + sleep DoT in radius. Shot: idle -> charge -> hold (loop) -> fire -> idle. fire frame 0 releases single-target sleep orb at muzzle_spawn_px[dir] (stuns target for ~2s with sleep_zzz).",
+  "muzzle_spawn_px": {
+    "0": [
+      134.2,
+      75.7
+    ],
+    "1": [
+      112.3,
+      78.5
+    ],
+    "2": [
+      89.9,
+      76.9
+    ],
+    "3": [
+      70.4,
+      71.2
+    ],
+    "4": [
+      56.8,
+      62.2
+    ],
+    "5": [
+      51.1,
+      51.2
+    ],
+    "6": [
+      54.2,
+      40.0
+    ],
+    "7": [
+      65.7,
+      30.3
+    ],
+    "8": [
+      83.8,
+      23.4
+    ],
+    "9": [
+      105.7,
+      20.6
+    ],
+    "10": [
+      128.1,
+      22.2
+    ],
+    "11": [
+      147.6,
+      27.9
+    ],
+    "12": [
+      161.2,
+      36.9
+    ],
+    "13": [
+      166.9,
+      47.9
+    ],
+    "14": [
+      163.8,
+      59.1
+    ],
+    "15": [
+      152.3,
+      68.8
+    ]
+  },
+  "projectile_sprite": {
+    "file": "cat_sleep_mage_projectile.png",
+    "frame": 80,
+    "directions": 16,
+    "frames_in_one_row": true,
+    "origin": [
+      0.5,
+      0.5
+    ]
+  },
+  "sleep_ring_sprite": {
+    "file": "cat_sleep_mage_sleep_ring.png",
+    "frame_width": 256,
+    "frame_height": 128,
+    "frames": 8,
+    "fps": 10,
+    "loop": true,
+    "origin": [
+      0.5,
+      0.5
+    ]
+  },
+  "sleep_burst_sprite": {
+    "file": "cat_sleep_mage_sleep_burst.png",
+    "frame": 128,
+    "frames": 8,
+    "fps": 16,
+    "loop": false,
+    "origin": [
+      0.5,
+      0.5
+    ]
+  },
+  "sleep_zzz_sprite": {
+    "file": "cat_sleep_mage_sleep_zzz.png",
+    "frame": 96,
+    "frames": 8,
+    "fps": 8,
+    "loop": true,
+    "origin": [
+      0.5,
+      0.75
+    ]
+  }
+}
