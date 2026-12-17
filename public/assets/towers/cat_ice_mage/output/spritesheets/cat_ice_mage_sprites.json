@@ -1,0 +1,186 @@
+{
+  "asset": "cat_ice_mage",
+  "model": "cat ice mage wizard-staff tower (rigged & animated)",
+  "frame": {
+    "width": 224,
+    "height": 224
+  },
+  "anchor_px": [
+    109,
+    174
+  ],
+  "phaser_origin": {
+    "x": 0.4866,
+    "y": 0.7768
+  },
+  "camera": {
+    "projection": "orthographic",
+    "azimuth_deg": 45.0,
+    "elevation_deg": 30.0,
+    "tile_ratio": "2:1 (e.g. 64x32 tiles)"
+  },
+  "pixels_per_world_unit": 200.0,
+  "tower_height_world_units": 0.8672,
+  "pixel_bounds_all_frames": [
+    28.5,
+    2.7,
+    190.2,
+    213.2
+  ],
+  "directions_row_order": [
+    "S",
+    "SSW",
+    "SW",
+    "WSW",
+    "W",
+    "WNW",
+    "NW",
+    "NNW",
+    "N",
+    "NNE",
+    "NE",
+    "ENE",
+    "E",
+    "ESE",
+    "SE",
+    "SSE"
+  ],
+  "animations": {
+    "idle": {
+      "file": "cat_ice_mage_idle.png",
+      "frames": 8,
+      "fps": 6,
+      "loop": true,
+      "sheet_size_px": [
+        1792,
+        3584
+      ],
+      "columns": 8,
+      "rows": 16
+    },
+    "charge": {
+      "file": "cat_ice_mage_charge.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false,
+      "sheet_size_px": [
+        1792,
+        3584
+      ],
+      "columns": 8,
+      "rows": 16
+    },
+    "hold": {
+      "file": "cat_ice_mage_hold.png",
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "sheet_size_px": [
+        896,
+        3584
+      ],
+      "columns": 4,
+      "rows": 16
+    },
+    "fire": {
+      "file": "cat_ice_mage_fire.png",
+      "frames": 8,
+      "fps": 14,
+      "loop": false,
+      "sheet_size_px": [
+        1792,
+        3584
+      ],
+      "columns": 8,
+      "rows": 16
+    }
+  },
+  "state_machine": "idle -> charge -> hold (loop) -> fire -> idle. fire frame 0 is the cast release: spawn the ice bolt projectile at muzzle_spawn_px[dir].",
+  "muzzle_spawn_px": {
+    "0": [
+      144.5,
+      63.7
+    ],
+    "1": [
+      127.9,
+      69.2
+    ],
+    "2": [
+      108.3,
+      71.0
+    ],
+    "3": [
+      88.9,
+      68.9
+    ],
+    "4": [
+      72.6,
+      63.3
+    ],
+    "5": [
+      61.7,
+      55.0
+    ],
+    "6": [
+      58.1,
+      45.2
+    ],
+    "7": [
+      62.2,
+      35.5
+    ],
+    "8": [
+      73.5,
+      27.3
+    ],
+    "9": [
+      90.1,
+      21.9
+    ],
+    "10": [
+      109.7,
+      20.1
+    ],
+    "11": [
+      129.1,
+      22.1
+    ],
+    "12": [
+      145.4,
+      27.8
+    ],
+    "13": [
+      156.3,
+      36.1
+    ],
+    "14": [
+      159.9,
+      45.9
+    ],
+    "15": [
+      155.8,
+      55.6
+    ]
+  },
+  "projectile_sprite": {
+    "file": "cat_ice_mage_projectile.png",
+    "frame": 80,
+    "directions": 16,
+    "frames_in_one_row": true,
+    "origin": [
+      0.5,
+      0.5
+    ]
+  },
+  "frost_nova_sprite": {
+    "file": "cat_ice_mage_frost_nova.png",
+    "frame": 128,
+    "frames": 8,
+    "fps": 16,
+    "loop": false,
+    "origin": [
+      0.5,
+      0.5
+    ]
+  }
+}
