@@ -9,9 +9,4 @@ export const TOWER_TYPES = {
     fireRate: 2200, damage: 48, projectileSpeed: 430, projectileColor: 0xffa34d,
     vfxFrame: null, splashRadius: 68, slowFactor: 1, slowDuration: 0
   },
-  ice_mage: {
-    id: 'ice_mage', name: 'Ледяной маг', frame: null, cost: 160, range: 245,
-    fireRate: 1900, damage: 30, projectileSpeed: 520, projectileColor: 0x79ddff,
-    vfxFrame: null, splashRadius: 58, slowFactor: 0.55, slowDuration: 2600
-  },
 };
