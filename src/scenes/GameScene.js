@@ -710,6 +710,7 @@ export default class GameScene extends Phaser.Scene {
       `Урон: ${cfg.damage}`,
       `Радиус: ${cfg.range}`,
       `Интервал атаки: ${(cfg.fireRate / 1000).toFixed(2)} сек.`,
+      ...(tower.isCatElectro ? [`Целей за раз: ${cfg.chainTargets}`] : []),
       `Скорость снаряда: ${cfg.projectileSpeed}`
     ].join('\n'));
     targetButton.setText(tower.targetMode === 'first'
@@ -740,6 +741,7 @@ export default class GameScene extends Phaser.Scene {
     tower.cfg.range = Math.round(tower.baseCfg.range * (1 + 0.08 * (tower.level - 1)));
     tower.cfg.fireRate = Math.round(tower.baseCfg.fireRate * Math.pow(0.92, tower.level - 1));
     tower.cfg.projectileSpeed = Math.round(tower.baseCfg.projectileSpeed * (1 + 0.12 * (tower.level - 1)));
+    if (tower.isCatElectro) tower.cfg.chainTargets = tower.level;
     this.updateHud();
     this.refreshTowerSettings();
     this.tweens.add({ targets: tower.sprite, scaleX: tower.sprite.scaleX * 1.1,
@@ -1146,7 +1148,7 @@ export default class GameScene extends Phaser.Scene {
     let sourceY = tower.sprite.y + (muzzle[1] - 174) * scale;
     const hitTargets = [];
     let target = primaryTarget;
-    for (let hop = 0; hop <= tower.cfg.chainCount && target; hop++) {
+    for (let hop = 0; hop < tower.cfg.chainTargets && target; hop++) {
       if (!target.active || target.isDead || target.isInvisible) break;
       const targetX = target.x;
       const targetY = target.y - 18;
@@ -1157,7 +1159,7 @@ export default class GameScene extends Phaser.Scene {
       hitTargets.push(target);
       sourceX = targetX;
       sourceY = targetY;
-      if (hop >= tower.cfg.chainCount) break;
+      if (hop >= tower.cfg.chainTargets - 1) break;
       const candidates = this.enemies.filter((enemy) =>
         enemy.active && !enemy.isDead && !enemy.isInvisible && !hitTargets.includes(enemy) &&
         Phaser.Math.Distance.Between(sourceX, sourceY, enemy.x, enemy.y - 18) <= tower.cfg.chainRange
