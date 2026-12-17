@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { createRatAnimations } from '../systems/RatAnimations.js';
 import { createCatTowerAnimations, loadCatTowerAssets } from '../systems/CatArcher.js';
 import { createCatArtilleryAnimations, loadCatArtilleryAssets } from '../systems/CatArtillery.js';
+import { createCatIceMageAnimations, loadCatIceMageAssets, CAT_ICE_MAGE_REQUIRED_TEXTURES } from '../systems/CatIceMage.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() { super('BootScene'); }
@@ -10,6 +11,8 @@ export default class BootScene extends Phaser.Scene {
     this.load.on('loaderror', (file) => {
       if (String(file.key).startsWith('rat_')) {
         console.error('[Rat enemy] Failed to load sprite sheet:', file.key, file.src);
+      } else if (String(file.key).startsWith('cat_ice_mage_')) {
+        console.error('[Cat Ice Mage] Failed to load asset:', file.key, file.src);
       } else if (file.key === 'cat_archer_shot') {
         console.error('[Cat archer] Failed to load shot sound:', file.src);
       }
@@ -22,6 +25,7 @@ export default class BootScene extends Phaser.Scene {
     this.load.json('eraser-runtime-manifest', '/assets/eraser/runtime-manifest.json');
     loadCatTowerAssets(this);
     loadCatArtilleryAssets(this);
+    loadCatIceMageAssets(this);
     const base = '/assets/rat/rat_sprites/';
     for (const prefix of ['rat_warrior', 'rat_chief', 'rat_scout', 'rat_shaman', 'rat_tank', 'rat_kamikaze', 'rat_king']) {
       for (const name of ['idle', 'walk', 'attack', 'hurt', 'death']) {
@@ -44,6 +48,19 @@ export default class BootScene extends Phaser.Scene {
     }
     createCatTowerAnimations(this);
     createCatArtilleryAnimations(this);
+    const missingIceMage = CAT_ICE_MAGE_REQUIRED_TEXTURES.filter((key) => !this.textures.exists(key));
+    this.registry.set('catIceMageAvailable', missingIceMage.length === 0);
+    if (missingIceMage.length === 0) {
+      try {
+        createCatIceMageAnimations(this);
+        console.info('[Cat Ice Mage] Assets and animations ready.');
+      } catch (error) {
+        this.registry.set('catIceMageAvailable', false);
+        console.error('[Cat Ice Mage] Optional animations disabled:', error);
+      }
+    } else {
+      console.warn('[Cat Ice Mage] Disabled; missing textures:', missingIceMage);
+    }
     this.scene.start('GameScene');
   }
 }

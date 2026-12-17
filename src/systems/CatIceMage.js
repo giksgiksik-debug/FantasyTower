@@ -14,6 +14,11 @@ export const CAT_ICE_MAGE_MUZZLE = [
 
 const BASE = '/assets/towers/cat_ice_mage/output/spritesheets/';
 const FRAME = 224;
+
+export const CAT_ICE_MAGE_REQUIRED_TEXTURES = [
+  'cat_ice_mage_idle', 'cat_ice_mage_charge', 'cat_ice_mage_hold',
+  'cat_ice_mage_fire', 'cat_ice_mage_projectile', 'cat_ice_mage_frost_nova'
+];
 const ANIMS = {
   idle: { frames: 8, fps: 6, loop: true },
   charge: { frames: 8, fps: 12, loop: false },
@@ -36,6 +41,8 @@ export function loadCatIceMageAssets(scene) {
 }
 
 export function createCatIceMageAnimations(scene) {
+  const missing = CAT_ICE_MAGE_REQUIRED_TEXTURES.filter((key) => !scene.textures.exists(key));
+  if (missing.length) throw new Error('Missing Cat Ice Mage textures: ' + missing.join(', '));
   for (const [name, cfg] of Object.entries(ANIMS)) {
     CAT_ICE_MAGE_DIRECTIONS.forEach((direction, row) => {
       const key = `cat_ice_mage_${name}_${direction}`;
