@@ -14,4 +14,10 @@ export const TOWER_TYPES = {
     fireRate: 1900, damage: 30, projectileSpeed: 520, projectileColor: 0x79ddff,
     vfxFrame: null, splashRadius: 58, slowFactor: 0.55, slowDuration: 2600
   },
+  electro: {
+    id: 'electro', name: 'Электрокот', frame: null, cost: 190, range: 270,
+    fireRate: 2300, damage: 36, projectileSpeed: 0, projectileColor: 0x7cecff,
+    vfxFrame: null, splashRadius: 0, slowFactor: 1, slowDuration: 0,
+    chainCount: 3, chainRange: 112
+  },
 };

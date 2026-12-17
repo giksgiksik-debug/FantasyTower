@@ -3,6 +3,7 @@ import { createRatAnimations } from '../systems/RatAnimations.js';
 import { createCatTowerAnimations, loadCatTowerAssets } from '../systems/CatArcher.js';
 import { createCatArtilleryAnimations, loadCatArtilleryAssets } from '../systems/CatArtillery.js';
 import { createCatIceMageAnimations, loadCatIceMageAssets, CAT_ICE_MAGE_REQUIRED_TEXTURES } from '../systems/CatIceMage.js';
+import { createCatElectroAnims, loadCatElectroAssets, CAT_ELECTRO_REQUIRED_TEXTURES } from '../systems/CatElectro.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() { super('BootScene'); }
@@ -13,6 +14,8 @@ export default class BootScene extends Phaser.Scene {
         console.error('[Rat enemy] Failed to load sprite sheet:', file.key, file.src);
       } else if (String(file.key).startsWith('cat_ice_mage_')) {
         console.error('[Cat Ice Mage] Failed to load asset:', file.key, file.src);
+      } else if (String(file.key).startsWith('cat_electro_')) {
+        console.error('[Cat Electro] Failed to load asset:', file.key, file.src);
       } else if (file.key === 'cat_archer_shot') {
         console.error('[Cat archer] Failed to load shot sound:', file.src);
       }
@@ -26,6 +29,7 @@ export default class BootScene extends Phaser.Scene {
     loadCatTowerAssets(this);
     loadCatArtilleryAssets(this);
     loadCatIceMageAssets(this);
+    loadCatElectroAssets(this);
     const base = '/assets/rat/rat_sprites/';
     for (const prefix of ['rat_warrior', 'rat_chief', 'rat_scout', 'rat_shaman', 'rat_tank', 'rat_kamikaze', 'rat_king']) {
       for (const name of ['idle', 'walk', 'attack', 'hurt', 'death']) {
@@ -60,6 +64,19 @@ export default class BootScene extends Phaser.Scene {
       }
     } else {
       console.warn('[Cat Ice Mage] Disabled; missing textures:', missingIceMage);
+    }
+    const missingElectro = CAT_ELECTRO_REQUIRED_TEXTURES.filter((key) => !this.textures.exists(key));
+    this.registry.set('catElectroAvailable', missingElectro.length === 0);
+    if (missingElectro.length === 0) {
+      try {
+        createCatElectroAnims(this);
+        console.info('[Cat Electro] Assets and animations ready.');
+      } catch (error) {
+        this.registry.set('catElectroAvailable', false);
+        console.error('[Cat Electro] Optional animations disabled:', error);
+      }
+    } else {
+      console.warn('[Cat Electro] Disabled; missing textures:', missingElectro);
     }
     this.scene.start('GameScene');
   }
