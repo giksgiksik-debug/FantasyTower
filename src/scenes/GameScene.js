@@ -607,7 +607,7 @@ export default class GameScene extends Phaser.Scene {
               : this.add.sprite(pad.x, towerGroundY, 'game-atlas', cfg.frame)
                 .setOrigin(0.5, 0.85).setScale(0.1).setDepth(towerGroundY);
     this.gameLayer.add(sprite);
-    this.tweens.add({ targets: sprite, scaleX: (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro) ? towerScale : 0.3519,
+    this.tweens.add({ targets: sprite, scaleX: (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro || isCatSleepMage) ? towerScale : 0.3519,
       scaleY: (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro || isCatSleepMage) ? towerScale : 0.3519,
       duration: 240, ease: 'Back.easeOut' });
     const tower = {
@@ -1126,7 +1126,7 @@ export default class GameScene extends Phaser.Scene {
       if (Phaser.Math.Distance.Between(tower.x, tower.y, enemy.x, enemy.y) > tower.cfg.auraRadius) continue;
       enemy.sleepAuraSlowFactor = tower.cfg.auraSlowFactor;
       enemy.slowTimer = Math.max(enemy.slowTimer || 0, tower.cfg.auraSlowDuration);
-      if (enemy.sleepTimer <= 0) {
+      if ((enemy.sleepTimer || 0) <= 0) {
         enemy.setSpeedMultiplier(tower.cfg.auraSlowFactor);
         enemy.sprite.setTint(0xb9a0ff);
       }
