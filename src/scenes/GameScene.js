@@ -9,6 +9,7 @@ import { CAT_TOWER_DIRECTIONS, CAT_TOWER_ANIMS, catTowerDirectionIndex } from '.
 import { CAT_ARTILLERY_DIRECTIONS, CAT_ARTILLERY_ANIMS, CAT_ARTILLERY_MUZZLE, catArtilleryDirectionIndex } from '../systems/CatArtillery.js';
 import { CAT_ICE_MAGE_DIRECTIONS, CAT_ICE_MAGE_MUZZLE, catIceMageDirectionIndex, CAT_ICE_MAGE_REQUIRED_TEXTURES } from '../systems/CatIceMage.js';
 import { CAT_ELECTRO_DIRECTIONS, CAT_ELECTRO_MUZZLE, catElectroDirectionIndex, CAT_ELECTRO_REQUIRED_TEXTURES } from '../systems/CatElectro.js';
+import { CAT_SLEEP_MAGE_DIRECTIONS, CAT_SLEEP_MAGE_MUZZLE, catSleepMageDirectionIndex, CAT_SLEEP_MAGE_REQUIRED_TEXTURES } from '../systems/CatSleepMage.js';
 import WaveManager from '../systems/WaveManager.js';
 import WAVE_CONFIG from '../data/waves.json';
 
@@ -26,12 +27,13 @@ const ENEMY_CONFIGS = Object.freeze({
   rat_kamikaze:  { tier: 6, animated: true, animationPrefix: 'rat_kamikaze', scale: 0.43, hp: 58, reward: 18, duration: 11500, stepSpeed: 20, hop: 3, tilt: 4, castleDamage: 3 },
   rat_king:      { tier: 7, animated: true, animationPrefix: 'rat_king', scale: 0.68, hp: 1600, reward: 200, duration: 42000, stepSpeed: 4, hop: 0, tilt: 1, castleDamage: 3 }
 });
-const TOWER_CARD_ORDER = ['archer', 'artillery', 'ice_mage', 'electro'];
+const TOWER_CARD_ORDER = ['archer', 'artillery', 'ice_mage', 'electro', 'sleep_mage'];
 const CARD_STYLES = Object.freeze({
   archer: { accent: 0x38d96b, bgTint: 0x163824, label: 'Лучник' },
   artillery: { accent: 0xffa34d, bgTint: 0x3b2818, label: 'Артиллерия' },
   ice_mage: { accent: 0x69dfff, bgTint: 0x17384a, label: 'Ледяной маг' },
   electro: { accent: 0x79eaff, bgTint: 0x173b4a, label: 'Электрокот' },
+  sleep_mage: { accent: 0xc7a5ff, bgTint: 0x302344, label: 'Маг сна' },
 });
 const GEM_COLORS = Object.freeze({
   gem_purple: 0xc855ff, gem_yellow: 0xffd633, gem_green: 0x38e06b,
@@ -74,6 +76,7 @@ export default class GameScene extends Phaser.Scene {
     this.waveManager = null;
     this.iceMageAvailable = false;
     this.electroAvailable = false;
+    this.sleepMageAvailable = false;
     this.worldRoot = null;
     this.roadPath = null;
     this.mapEditor = null;
@@ -92,6 +95,8 @@ export default class GameScene extends Phaser.Scene {
       CAT_ICE_MAGE_REQUIRED_TEXTURES.every((key) => this.textures.exists(key));
     this.electroAvailable = this.registry.get('catElectroAvailable') === true &&
       CAT_ELECTRO_REQUIRED_TEXTURES.every((key) => this.textures.exists(key));
+    this.sleepMageAvailable = this.registry.get('catSleepMageAvailable') === true &&
+      CAT_SLEEP_MAGE_REQUIRED_TEXTURES.every((key) => this.textures.exists(key));
 
     if (this.assetGalleryMode) {
       this.renderAssetGallery(width, height);
@@ -175,15 +180,22 @@ export default class GameScene extends Phaser.Scene {
   update(time, delta) {
     if (this.isPaused || this.isGameOver) return;
     for (const enemy of this.enemies) {
-      if (enemy.isDead || enemy.slowTimer <= 0) continue;
-      enemy.slowTimer -= delta;
-      if (enemy.slowTimer <= 0) {
-        enemy.setSpeedMultiplier(1);
-        enemy.sprite.clearTint();
+      if (enemy.isDead) continue;
+      if (enemy.slowTimer > 0) {
+        enemy.slowTimer = Math.max(0, enemy.slowTimer - delta);
+        if (enemy.slowTimer <= 0) { enemy.setSpeedMultiplier(1); enemy.sprite.clearTint(); }
+      }
+      if (enemy.sleepTimer > 0) {
+        enemy.sleepTimer = Math.max(0, enemy.sleepTimer - delta);
+        if (enemy.sleepTimer <= 0) {
+          enemy.setSpeedMultiplier(enemy.slowTimer > 0 ? enemy.sleepAuraSlowFactor || 0.82 : 1);
+          enemy.sprite.anims.resume(); enemy.sleepZzz?.destroy(); enemy.sleepZzz = null;
+        } else enemy.setSpeedMultiplier(0);
       }
     }
 
     this.updateEnemyAbilities(delta);
+    for (const tower of this.towers) if (tower.isCatSleepMage) this.updateCatSleepMageAura(tower, delta);
 
     for (const tower of this.towers) {
       const target = this.findBestTarget(tower.x, tower.y, tower.cfg.range, tower.targetMode);
@@ -203,6 +215,7 @@ export default class GameScene extends Phaser.Scene {
         this.updateCatElectro(tower, target, time);
         continue;
       }
+      if (tower.isCatSleepMage) { this.updateCatSleepMage(tower, target, time); continue; }
       if (time - tower.lastShotTime < tower.cfg.fireRate) continue;
       if (target) {
         tower.lastShotTime = time;
@@ -405,49 +418,33 @@ export default class GameScene extends Phaser.Scene {
     }).setOrigin(0.5).setDepth(1506));
 
     TOWER_CARD_ORDER.filter((key) => key !== 'ice_mage' || this.iceMageAvailable)
-      .filter((key) => key !== 'electro' || this.electroAvailable).forEach((key, index) => {
-      const cfg = TOWER_TYPES[key];
-      const style = CARD_STYLES[key];
-      const col = index % 2;
-      const row = Math.floor(index / 2);
-      const x = 210 + col * 370;
-      const y = top + 91 + row * 88;
-      const container = this.add.container(x, y).setDepth(1502);
-      const card = this.add.graphics();
-      card.fillStyle(style.bgTint, 1);
-      card.fillRoundedRect(-164, -36, 328, 72, 8);
-      card.lineStyle(2, style.accent, 0.95);
-      card.strokeRoundedRect(-164, -36, 328, 72, 8);
-      const icon = key === 'artillery'
-        ? this.add.sprite(-125, 0, 'cat_artillery_idle', 0).setOrigin(0.5, 0.7768).setScale(0.24)
-        : key === 'ice_mage'
-          ? this.add.sprite(-125, 0, 'cat_ice_mage_idle', 0).setOrigin(0.4866, 0.7768).setScale(0.24)
-          : key === 'electro'
-            ? this.add.sprite(-125, 0, 'cat_electro_idle', 0).setOrigin(0.4866, 0.7768).setScale(0.24)
-            : this.add.sprite(-125, 0, 'cat_tower_idle', 0).setOrigin(0.5).setScale(0.24);
-      const name = this.add.text(-86, -15, style.label, {
-        fontSize: '15px', fontFamily: 'Arial', fontStyle: 'bold',
-        color: '#ffffff', stroke: '#000000', strokeThickness: 2
-      }).setOrigin(0, 0.5);
-      const pricePlate = this.add.graphics();
-      pricePlate.fillStyle(0x080e18, 0.98);
-      pricePlate.fillRoundedRect(74, -14, 76, 27, 5);
-      const coin = addSprite(this, 'sprite_32', 87, 0, { scale: 0.18 });
-      const price = this.add.text(111, 0, String(cfg.cost), {
-        fontSize: '14px', fontFamily: 'Arial', fontStyle: 'bold',
-        color: '#ffdf72', stroke: '#000000', strokeThickness: 2
-      }).setOrigin(0.5);
-      const outline = this.add.graphics().setVisible(false);
-      outline.lineStyle(3, 0x7dff9b, 1);
-      outline.strokeRoundedRect(-168, -40, 336, 80, 10);
-      container.add([card, icon, name, pricePlate, coin, price, outline]);
-      container.setSize(328, 72).setInteractive({ useHandCursor: true });
-      container.on('pointerdown', () => this.selectTowerCard(key));
-      this.uiLayer.add(container);
-      this.towerCards[key] = {
-        container, baseY: y, frame: card, icon, priceText: price, selectOutline: outline, cfg
-      };
-    });
+      .filter((key) => key !== 'electro' || this.electroAvailable)
+      .filter((key) => key !== 'sleep_mage' || this.sleepMageAvailable)
+      .forEach((key, index) => {
+        const cfg = TOWER_TYPES[key], style = CARD_STYLES[key];
+        const col = index % 3, row = Math.floor(index / 3);
+        const x = 145 + col * 253, y = top + 92 + row * 86;
+        const container = this.add.container(x, y).setDepth(1502);
+        const card = this.add.graphics();
+        card.fillStyle(style.bgTint, 1); card.fillRoundedRect(-116, -34, 232, 68, 8);
+        card.lineStyle(2, style.accent, 0.95); card.strokeRoundedRect(-116, -34, 232, 68, 8);
+        const iconKey = { artillery: 'cat_artillery_idle', ice_mage: 'cat_ice_mage_idle',
+          electro: 'cat_electro_idle', sleep_mage: 'cat_sleep_mage_idle', archer: 'cat_tower_idle' }[key];
+        const icon = this.add.sprite(-82, 0, iconKey, 0).setOrigin(0.4866, 0.7768).setScale(0.205);
+        const name = this.add.text(-48, -13, style.label, { fontSize: '13px', fontFamily: 'Arial',
+          fontStyle: 'bold', color: '#ffffff', stroke: '#000000', strokeThickness: 2 }).setOrigin(0, 0.5);
+        const pricePlate = this.add.graphics(); pricePlate.fillStyle(0x080e18, 0.98);
+        pricePlate.fillRoundedRect(42, 5, 68, 24, 5);
+        const coin = addSprite(this, 'sprite_32', 52, 17, { scale: 0.15 });
+        const price = this.add.text(83, 17, String(cfg.cost), { fontSize: '12px', fontFamily: 'Arial',
+          fontStyle: 'bold', color: '#ffdf72', stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5);
+        const outline = this.add.graphics().setVisible(false);
+        outline.lineStyle(3, 0x7dff9b, 1); outline.strokeRoundedRect(-120, -38, 240, 76, 10);
+        container.add([card, icon, name, pricePlate, coin, price, outline]);
+        container.setSize(232, 68).setInteractive({ useHandCursor: true });
+        container.on('pointerdown', () => this.selectTowerCard(key)); this.uiLayer.add(container);
+        this.towerCards[key] = { container, baseY: y, frame: card, icon, priceText: price, selectOutline: outline, cfg };
+      });
 
     const info = this.add.graphics().setDepth(1498);
     info.fillStyle(0x17243a, 0.96);
@@ -572,6 +569,7 @@ export default class GameScene extends Phaser.Scene {
       console.warn('[Cat Electro] Placement blocked because required textures are unavailable.');
       return;
     }
+    if (cfg.id === 'sleep_mage' && !this.sleepMageAvailable) return;
 
     this.gold -= cfg.cost;
     pad.occupied = true;
@@ -581,11 +579,12 @@ export default class GameScene extends Phaser.Scene {
     const isCatArtillery = cfg.id === 'artillery';
     const isCatIceMage = cfg.id === 'ice_mage';
     const isCatElectro = cfg.id === 'electro';
+    const isCatSleepMage = cfg.id === 'sleep_mage';
     // Sort by the sprite's actual ground-contact point (its configured origin).
     // Enemies use their container.y as the corresponding ground reference.
     // Reduce every tower's final display size by 10% while keeping the
     // same ground anchor and depth-sorting behavior.
-    const towerScale = (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro) ? 0.586705275 : 0.3519;
+    const towerScale = (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro || isCatSleepMage) ? 0.586705275 : 0.3519;
     // Depth is determined by the shared ground-contact line, not sprite height.
     // This lets a rat in front of the tower render over it, and a rat behind it
     // remain occluded by the tower, regardless of either sprite's dimensions.
@@ -602,15 +601,18 @@ export default class GameScene extends Phaser.Scene {
           : isCatElectro
             ? this.add.sprite(pad.x, towerGroundY, 'cat_electro_idle', 0)
                 .setOrigin(0.4866, 0.7768).setScale(towerScale).setDepth(towerGroundY)
-            : this.add.sprite(pad.x, towerGroundY, 'game-atlas', cfg.frame)
-              .setOrigin(0.5, 0.85).setScale(0.1).setDepth(towerGroundY);
+            : isCatSleepMage
+              ? this.add.sprite(pad.x, towerGroundY, 'cat_sleep_mage_idle', 0)
+                  .setOrigin(0.4866, 0.7768).setScale(towerScale).setDepth(towerGroundY)
+              : this.add.sprite(pad.x, towerGroundY, 'game-atlas', cfg.frame)
+                .setOrigin(0.5, 0.85).setScale(0.1).setDepth(towerGroundY);
     this.gameLayer.add(sprite);
     this.tweens.add({ targets: sprite, scaleX: (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro) ? towerScale : 0.3519,
-      scaleY: (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro) ? towerScale : 0.3519,
+      scaleY: (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro || isCatSleepMage) ? towerScale : 0.3519,
       duration: 240, ease: 'Back.easeOut' });
     const tower = {
       x: pad.x, y: pad.y - 18, cfg: { ...cfg }, baseCfg: { ...cfg }, sprite,
-      lastShotTime: 0, isCatArcher, isCatArtillery, isCatIceMage, isCatElectro, directionIndex: 0, attackState: 'idle',
+      lastShotTime: 0, isCatArcher, isCatArtillery, isCatIceMage, isCatElectro, isCatSleepMage, directionIndex: 0, attackState: 'idle',
       attackTimer: null, target: null, targetMode: 'first', level: 1, pad,
       shotSound: isCatArcher && this.cache.audio.exists('cat_archer_shot')
         ? this.sound.add('cat_archer_shot') : null
@@ -621,6 +623,12 @@ export default class GameScene extends Phaser.Scene {
     if (isCatArtillery) sprite.play('cat_artillery_idle_S');
     if (isCatIceMage) sprite.play('cat_ice_mage_idle_S');
     if (isCatElectro) sprite.play('cat_electro_idle_S');
+    if (isCatSleepMage) {
+      sprite.play('cat_sleep_mage_idle_S');
+      const aura = this.add.sprite(pad.x, towerGroundY + 3, 'cat_sleep_mage_sleep_ring', 0)
+        .setOrigin(0.5).setScale(0.68).setDepth(towerGroundY - 2).setAlpha(0.72);
+      this.gameLayer.add(aura); aura.play('cat_sleep_mage_sleep_ring_pulse'); tower.sleepAura = aura;
+    }
     this.towers.push(tower);
     this.selectedTowerKey = null;
     this.updateHud();
@@ -711,6 +719,7 @@ export default class GameScene extends Phaser.Scene {
       `Радиус: ${cfg.range}`,
       `Интервал атаки: ${(cfg.fireRate / 1000).toFixed(2)} сек.`,
       ...(tower.isCatElectro ? [`Целей за раз: ${cfg.chainTargets}`] : []),
+      ...(tower.isCatSleepMage ? [`Аура: ${cfg.auraRadius} · сон: ${(cfg.sleepDuration / 1000).toFixed(1)} сек.`] : []),
       `Скорость снаряда: ${cfg.projectileSpeed}`
     ].join('\n'));
     targetButton.setText(tower.targetMode === 'first'
@@ -742,6 +751,7 @@ export default class GameScene extends Phaser.Scene {
     tower.cfg.fireRate = Math.round(tower.baseCfg.fireRate * Math.pow(0.92, tower.level - 1));
     tower.cfg.projectileSpeed = Math.round(tower.baseCfg.projectileSpeed * (1 + 0.12 * (tower.level - 1)));
     if (tower.isCatElectro) tower.cfg.chainTargets = tower.level;
+    if (tower.isCatSleepMage && tower.sleepAura) tower.sleepAura.setScale(0.68 + 0.04 * (tower.level - 1));
     this.updateHud();
     this.refreshTowerSettings();
     this.tweens.add({ targets: tower.sprite, scaleX: tower.sprite.scaleX * 1.1,
@@ -1090,6 +1100,124 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
+
+  updateCatSleepMage(tower, target, time) {
+    if (!tower.sprite.active) return;
+    if (target && tower.attackState === 'idle') {
+      tower.target = target;
+      const nextDirection = catSleepMageDirectionIndex(target.x - tower.x, (target.y - 15) - tower.y);
+      if (nextDirection !== tower.directionIndex) {
+        tower.directionIndex = nextDirection;
+        this.playCatSleepMageAnimation(tower, 'idle', tower.directionIndex);
+      }
+      if (time - tower.lastShotTime >= tower.cfg.fireRate) this.startCatSleepMageAttack(tower);
+    } else if (tower.attackState === 'idle') {
+      tower.target = null;
+      this.playCatSleepMageAnimation(tower, 'idle', tower.directionIndex);
+    }
+  }
+
+  updateCatSleepMageAura(tower, delta) {
+    if (!tower.sprite.active) return;
+    if (tower.sleepAura?.active) tower.sleepAura.setPosition(tower.sprite.x, tower.sprite.y + 3).setDepth(tower.y + 1);
+    const tickKey = tower.x + ':' + tower.y;
+    for (const enemy of [...this.enemies]) {
+      if (!enemy.active || enemy.isDead || enemy.isInvisible) continue;
+      if (Phaser.Math.Distance.Between(tower.x, tower.y, enemy.x, enemy.y) > tower.cfg.auraRadius) continue;
+      enemy.sleepAuraSlowFactor = tower.cfg.auraSlowFactor;
+      enemy.slowTimer = Math.max(enemy.slowTimer || 0, tower.cfg.auraSlowDuration);
+      if (enemy.sleepTimer <= 0) {
+        enemy.setSpeedMultiplier(tower.cfg.auraSlowFactor);
+        enemy.sprite.setTint(0xb9a0ff);
+      }
+      if (!enemy.sleepAuraTicks) enemy.sleepAuraTicks = {};
+      enemy.sleepAuraTicks[tickKey] = (enemy.sleepAuraTicks[tickKey] ?? 0) - delta;
+      if (enemy.sleepAuraTicks[tickKey] <= 0) {
+        enemy.sleepAuraTicks[tickKey] = tower.cfg.auraTickRate;
+        this.damageEnemy(enemy, { damage: tower.cfg.auraDamage, slowFactor: 1, slowDuration: 0 });
+      }
+    }
+  }
+
+  playCatSleepMageAnimation(tower, state, directionIndex) {
+    const direction = CAT_SLEEP_MAGE_DIRECTIONS[directionIndex] || 'S';
+    const key = `cat_sleep_mage_${state}_${direction}`;
+    if (!this.anims.exists(key)) return;
+    tower.sprite.anims.timeScale = 1;
+    if (tower.sprite.anims.currentAnim?.key !== key) tower.sprite.play(key);
+  }
+
+  startCatSleepMageAttack(tower) {
+    if (!tower.sprite.active || !tower.target?.active || tower.target.isDead || tower.attackState !== 'idle') return;
+    tower.lastShotTime = this.time.now; tower.attackTarget = tower.target; tower.attackState = 'charge';
+    this.playCatSleepMageAnimation(tower, 'charge', tower.directionIndex);
+    tower.attackTimer?.remove(false);
+    tower.attackTimer = this.time.delayedCall(8 / 12 * 1000, () => {
+      if (!tower.sprite.active || tower.attackState !== 'charge') return;
+      tower.attackState = 'hold'; this.playCatSleepMageAnimation(tower, 'hold', tower.directionIndex);
+      tower.attackTimer = this.time.delayedCall(220, () => {
+        if (!tower.sprite.active || tower.attackState !== 'hold') return;
+        const target = tower.attackTarget; tower.attackState = 'fire';
+        this.playCatSleepMageAnimation(tower, 'fire', tower.directionIndex);
+        this.spawnCatSleepMageProjectile(tower, target, tower.directionIndex);
+        tower.attackTimer = this.time.delayedCall(8 / 14 * 1000, () => {
+          if (!tower.sprite.active) return;
+          tower.attackState = 'idle'; tower.attackTarget = null;
+          this.playCatSleepMageAnimation(tower, 'idle', tower.directionIndex);
+        });
+      });
+    });
+  }
+
+  createCatSleepMageBurst(x, y, scale = 0.7) {
+    if (!this.textures.exists('cat_sleep_mage_sleep_burst')) return;
+    const burst = this.add.sprite(x, y, 'cat_sleep_mage_sleep_burst', 0).setOrigin(0.5).setScale(scale).setDepth(y + 145);
+    this.gameLayer.add(burst); burst.play('cat_sleep_mage_sleep_burst_hit');
+    burst.once('animationcomplete', () => burst.destroy());
+  }
+
+  applyCatSleepMageStun(enemy, duration) {
+    if (!enemy?.active || enemy.isDead) return;
+    enemy.sleepTimer = Math.max(enemy.sleepTimer || 0, duration);
+    enemy.setSpeedMultiplier(0); enemy.sprite.anims.pause();
+    enemy.sleepZzz?.destroy();
+    enemy.sleepZzz = this.add.sprite(0, -58, 'cat_sleep_mage_sleep_zzz', 0)
+      .setOrigin(0.5, 0.75).setScale(0.48).setDepth(180);
+    enemy.add(enemy.sleepZzz); enemy.sleepZzz.play('cat_sleep_mage_sleep_zzz_loop');
+  }
+
+  spawnCatSleepMageProjectile(tower, target, directionIndex) {
+    if (!target?.active || target.isDead || !this.textures.exists('cat_sleep_mage_projectile')) return;
+    const muzzle = CAT_SLEEP_MAGE_MUZZLE[directionIndex] || CAT_SLEEP_MAGE_MUZZLE[0];
+    const scale = tower.sprite.scaleX;
+    const startX = tower.sprite.x + (muzzle[0] - 109) * scale;
+    const startY = tower.sprite.y + (muzzle[1] - 174) * scale;
+    const projectile = this.add.sprite(startX, startY, 'cat_sleep_mage_projectile', directionIndex)
+      .setOrigin(0.5).setScale(0.68).setDepth(startY + 140);
+    this.gameLayer.add(projectile);
+    const flightTarget = target;
+    const distance = Phaser.Math.Distance.Between(startX, startY, target.x, target.y - 18);
+    const flightTime = Math.max(150, distance / tower.cfg.projectileSpeed * 1000);
+    this.tweens.add({
+      targets: projectile, duration: flightTime, ease: 'Quad.easeIn',
+      onUpdate: (tween) => {
+        if (!flightTarget.active || flightTarget.isDead) return;
+        const p = tween.progress, endX = flightTarget.x, endY = flightTarget.y - 18;
+        projectile.setPosition(Phaser.Math.Linear(startX, endX, p),
+          Phaser.Math.Linear(startY, endY, p) - Math.sin(p * Math.PI) * 24);
+        projectile.setDepth(projectile.y + 140);
+      },
+      onComplete: () => {
+        const hitX = flightTarget.active && !flightTarget.isDead ? flightTarget.x : projectile.x;
+        const hitY = flightTarget.active && !flightTarget.isDead ? flightTarget.y - 18 : projectile.y;
+        projectile.destroy();
+        if (!flightTarget.active || flightTarget.isDead || flightTarget.isInvisible) return;
+        this.createCatSleepMageBurst(hitX, hitY + 8, 0.72);
+        this.damageEnemy(flightTarget, { damage: tower.cfg.damage, slowFactor: 1, slowDuration: 0 });
+        if (flightTarget.active && !flightTarget.isDead) this.applyCatSleepMageStun(flightTarget, tower.cfg.sleepDuration);
+      }
+    });
+  }
 
   updateCatElectro(tower, target, time) {
     if (!tower.sprite.active) return;

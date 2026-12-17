@@ -20,4 +20,11 @@ export const TOWER_TYPES = {
     vfxFrame: null, splashRadius: 0, slowFactor: 1, slowDuration: 0,
     chainTargets: 1, chainRange: 112
   },
+  sleep_mage: {
+    id: 'sleep_mage', name: 'Маг сна', frame: null, cost: 210, range: 225,
+    fireRate: 2600, damage: 20, projectileSpeed: 470, projectileColor: 0xb89aff,
+    vfxFrame: null, splashRadius: 0, slowFactor: 1, slowDuration: 0,
+    sleepDuration: 2000, auraRadius: 88, auraDamage: 3, auraSlowFactor: 0.82,
+    auraSlowDuration: 1100, auraTickRate: 1000
+  },
 };

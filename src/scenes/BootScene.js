@@ -4,6 +4,7 @@ import { createCatTowerAnimations, loadCatTowerAssets } from '../systems/CatArch
 import { createCatArtilleryAnimations, loadCatArtilleryAssets } from '../systems/CatArtillery.js';
 import { createCatIceMageAnimations, loadCatIceMageAssets, CAT_ICE_MAGE_REQUIRED_TEXTURES } from '../systems/CatIceMage.js';
 import { createCatElectroAnims, loadCatElectroAssets, CAT_ELECTRO_REQUIRED_TEXTURES } from '../systems/CatElectro.js';
+import { createCatSleepMageAnims, loadCatSleepMageAssets, CAT_SLEEP_MAGE_REQUIRED_TEXTURES } from '../systems/CatSleepMage.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() { super('BootScene'); }
@@ -30,6 +31,7 @@ export default class BootScene extends Phaser.Scene {
     loadCatArtilleryAssets(this);
     loadCatIceMageAssets(this);
     loadCatElectroAssets(this);
+    loadCatSleepMageAssets(this);
     const base = '/assets/rat/rat_sprites/';
     for (const prefix of ['rat_warrior', 'rat_chief', 'rat_scout', 'rat_shaman', 'rat_tank', 'rat_kamikaze', 'rat_king']) {
       for (const name of ['idle', 'walk', 'attack', 'hurt', 'death']) {
@@ -65,6 +67,12 @@ export default class BootScene extends Phaser.Scene {
     } else {
       console.warn('[Cat Ice Mage] Disabled; missing textures:', missingIceMage);
     }
+    const missingSleepMage = CAT_SLEEP_MAGE_REQUIRED_TEXTURES.filter((key) => !this.textures.exists(key));
+    this.registry.set('catSleepMageAvailable', missingSleepMage.length === 0);
+    if (missingSleepMage.length === 0) {
+      try { createCatSleepMageAnims(this); console.info('[Cat Sleep Mage] Assets and animations ready.'); }
+      catch (error) { this.registry.set('catSleepMageAvailable', false); console.error('[Cat Sleep Mage] Optional animations disabled:', error); }
+    } else console.warn('[Cat Sleep Mage] Disabled; missing textures:', missingSleepMage);
     const missingElectro = CAT_ELECTRO_REQUIRED_TEXTURES.filter((key) => !this.textures.exists(key));
     this.registry.set('catElectroAvailable', missingElectro.length === 0);
     if (missingElectro.length === 0) {
