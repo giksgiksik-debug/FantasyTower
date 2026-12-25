@@ -467,6 +467,33 @@ export default class GameScene extends Phaser.Scene {
     return [line, text];
   }
 
+  drawMuteIcon(g, muted) {
+    g.clear();
+    const color = muted ? 0xff7777 : 0xffe6a3;
+    g.fillStyle(color, muted ? 0.85 : 1);
+    g.fillRect(-10, -5, 6, 10);
+    g.beginPath();
+    g.moveTo(-5, -5);
+    g.lineTo(3, -11);
+    g.lineTo(3, 11);
+    g.lineTo(-5, 5);
+    g.closePath();
+    g.fillPath();
+    if (muted) {
+      g.lineStyle(2.5, 0xff5b5b, 1);
+      g.lineBetween(7, -5, 13, 5);
+      g.lineBetween(13, -5, 7, 5);
+    } else {
+      g.lineStyle(2, 0xffe6a3, 0.95);
+      g.beginPath();
+      g.arc(3, 0, 6, -0.75, 0.75, false);
+      g.strokePath();
+      g.beginPath();
+      g.arc(3, 0, 10, -0.7, 0.7, false);
+      g.strokePath();
+    }
+  }
+
   createTopHud() {
     const barBg = this.add.graphics().setDepth(1800);
     barBg.fillGradientStyle(0x132038, 0x132038, 0x09101f, 0x09101f, 0.98);
@@ -488,36 +515,36 @@ export default class GameScene extends Phaser.Scene {
     const labelStyle = { fontSize: '11px', fontFamily: 'Arial', fontStyle: 'bold', color: '#9cb4d6' };
     const valueStyle = { fontSize: '13px', fontFamily: 'Arial', fontStyle: 'bold', color: '#ffffff', stroke: '#050a14', strokeThickness: 3 };
 
-    // 1. Castle HP gauge
+    // 1. Castle HP gauge (sprite_35 = red heart, 163x146)
     drawPill(16, 8, 286, 48, 0x3f8f63);
-    this.uiLayer.add(addSprite(this, 'sprite_34', 44, 32, { scale: 0.43, depth: 1805 }));
+    this.uiLayer.add(addSprite(this, 'sprite_35', 44, 32, { scale: 0.23, depth: 1805 }));
     this.uiLayer.add(this.add.text(72, 13, 'ЗАМОК', labelStyle).setDepth(1805));
     this.hpBar = this.createHudBar(72, 29, 214, 18, 0x37d67a, null, 1802);
     this.uiLayer.add(this.hpBar.items);
     this.hpText = this.add.text(179, 38, '', valueStyle).setOrigin(0.5).setDepth(1806);
     this.uiLayer.add(this.hpText);
 
-    // 2. Mana gauge with 50-mana Lightning threshold marker
+    // 2. Mana gauge with 50-mana Lightning threshold marker (sprite_34 = blue crystal, 149x202)
     drawPill(314, 8, 286, 48, 0x2f7ec7);
-    this.uiLayer.add(addSprite(this, 'sprite_33', 342, 32, { scale: 0.43, depth: 1805 }));
+    this.uiLayer.add(addSprite(this, 'sprite_34', 342, 32, { scale: 0.19, depth: 1805 }));
     this.uiLayer.add(this.add.text(370, 13, 'МАНА  ·  ⚡50', { ...labelStyle, color: '#8ad8ff' }).setDepth(1805));
     this.manaBar = this.createHudBar(370, 29, 214, 18, 0x2fb7ff, 50 / MAX_MANA, 1802);
     this.uiLayer.add(this.manaBar.items);
     this.manaText = this.add.text(477, 38, '', valueStyle).setOrigin(0.5).setDepth(1806);
     this.uiLayer.add(this.manaText);
 
-    // 3. Campaign Wave progress gauge
+    // 3. Campaign Wave progress gauge (sprite_39 = gold star, 161x154)
     drawPill(612, 8, 282, 48, 0xb88f3d);
-    this.uiLayer.add(addSprite(this, 'sprite_39', 640, 32, { scale: 0.25, depth: 1805 }));
+    this.uiLayer.add(addSprite(this, 'sprite_39', 640, 32, { scale: 0.23, depth: 1805 }));
     this.uiLayer.add(this.add.text(668, 13, 'ПРОГРЕСС КАМПАНИИ', { ...labelStyle, color: '#f3d485' }).setDepth(1805));
     this.topWaveBar = this.createHudBar(668, 29, 210, 18, 0xf2b942, null, 1802);
     this.uiLayer.add(this.topWaveBar.items);
     this.topWaveText = this.add.text(773, 38, '', valueStyle).setOrigin(0.5).setDepth(1806);
     this.uiLayer.add(this.topWaveText);
 
-    // 4. Gold counter pill
+    // 4. Gold counter pill (sprite_33 = gold coin, 143x152)
     drawPill(906, 8, 166, 48, 0xd4a442, 0x1d180e);
-    this.uiLayer.add(addSprite(this, 'sprite_32', 936, 32, { scale: 0.43, depth: 1805 }));
+    this.uiLayer.add(addSprite(this, 'sprite_33', 936, 32, { scale: 0.24, depth: 1805 }));
     this.uiLayer.add(this.add.text(964, 12, 'ЗОЛОТО', { ...labelStyle, color: '#e6c56e' }).setDepth(1805));
     this.goldText = this.add.text(964, 27, '', {
       fontSize: '21px', fontFamily: 'Arial', fontStyle: 'bold',
@@ -525,7 +552,7 @@ export default class GameScene extends Phaser.Scene {
     }).setDepth(1806);
     this.uiLayer.add(this.goldText);
 
-    // 5. Action buttons: Pause, Sound Mute, Restart
+    // 5. Action buttons: Pause (sprite_29 = round pause, 152x153), Sound Mute, Restart
     const makeTopIconBtn = (x, child, onClick) => {
       const btnBg = this.add.graphics().setDepth(1801);
       btnBg.fillStyle(0x16243b, 0.96);
@@ -538,17 +565,15 @@ export default class GameScene extends Phaser.Scene {
       return child;
     };
 
-    const pauseButton = addSprite(this, 'sprite_28', 1110, 32, { scale: 0.39, depth: 1805 });
+    const pauseButton = addSprite(this, 'sprite_29', 1110, 32, { scale: 0.24, depth: 1805 });
     makeTopIconBtn(1110, pauseButton, () => this.togglePause(pauseButton));
 
-    const muteButton = addSprite(this, 'sprite_29', 1168, 32, { scale: 0.39, depth: 1805 });
-    muteButton.setTint(this.sound.mute ? 0xff7777 : 0xffffff);
-    muteButton.setAlpha(this.sound.mute ? 0.6 : 1);
+    const muteButton = this.add.graphics().setPosition(1168, 32).setDepth(1805);
+    this.drawMuteIcon(muteButton, this.sound.mute);
     this.muteButton = muteButton;
     makeTopIconBtn(1168, muteButton, () => {
       this.sound.mute = !this.sound.mute;
-      muteButton.setTint(this.sound.mute ? 0xff7777 : 0xffffff);
-      muteButton.setAlpha(this.sound.mute ? 0.6 : 1);
+      this.drawMuteIcon(muteButton, this.sound.mute);
     });
 
     const restartIcon = this.add.text(1226, 31, '↻', {
@@ -630,9 +655,14 @@ export default class GameScene extends Phaser.Scene {
     this.manaText?.setText(`${this.mana}/${MAX_MANA}`);
     this.manaGainText?.setText(`Мана: ${this.mana}/${MAX_MANA}`);
 
+    const spellReady = this.mana >= 50;
     const chargeRatio = Math.min(1, this.mana / 50);
-    this.spellChargeBar?.setValue(chargeRatio, this.mana >= 50 ? 0xffd24d : 0x3aa0e8);
-    this.spellChargeText?.setText(this.mana >= 50 ? '⚡ ГОТОВО' : `${this.mana}/50`);
+    this.spellChargeBar?.setValue(chargeRatio, spellReady ? 0xffd24d : 0x3aa0e8);
+    if (this.spellChargeText) {
+      this.spellChargeText.setText(spellReady ? '⚡ ГОТОВО' : `${this.mana}/50`);
+      this.spellChargeText.setColor(spellReady ? '#241602' : '#ffffff');
+      this.spellChargeText.setStroke(spellReady ? '#fff2b0' : '#050a14', spellReady ? 1 : 3);
+    }
 
     this.topWaveBar?.setValue(this.maxWaves > 0 ? this.waveNumber / this.maxWaves : 0);
     this.topWaveText?.setText(`ВОЛНА ${this.waveNumber}/${this.maxWaves}`);
@@ -755,8 +785,8 @@ export default class GameScene extends Phaser.Scene {
       pricePlate.fillRoundedRect(cardW / 2 - 76, 8, 66, 23, 6);
       pricePlate.lineStyle(1, 0xc89d42, 0.75);
       pricePlate.strokeRoundedRect(cardW / 2 - 76, 8, 66, 23, 6);
-      const coin = addSprite(this, 'sprite_32', cardW / 2 - 64, 19.5, { scale: 0.16 });
-      const price = this.add.text(cardW / 2 - 33, 19.5, String(cfg.cost), {
+      const coin = addSprite(this, 'sprite_33', cardW / 2 - 61, 19.5, { scale: 0.115 });
+      const price = this.add.text(cardW / 2 - 28, 19.5, String(cfg.cost), {
         fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
         color: '#ffe073', stroke: '#000000', strokeThickness: 2
       }).setOrigin(0.5);
@@ -783,7 +813,7 @@ export default class GameScene extends Phaser.Scene {
     waveCard.lineStyle(1, 0x456085, 0.75);
     waveCard.strokeRoundedRect(854, top + 52, 390, 56, 10);
     this.uiLayer.add(waveCard);
-    this.uiLayer.add(addSprite(this, 'sprite_39', 882, top + 80, { scale: 0.25, depth: 1503 }));
+    this.uiLayer.add(addSprite(this, 'sprite_37', 882, top + 80, { scale: 0.24, depth: 1503 }));
     this.waveGoalTitle = this.add.text(910, top + 67, `ВОЛНА ${this.waveNumber}/${this.maxWaves} · АТАКА`, {
       fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#ffdf85', stroke: '#0c121e', strokeThickness: 3
@@ -810,11 +840,11 @@ export default class GameScene extends Phaser.Scene {
       color: '#8ce3ff', stroke: '#070b14', strokeThickness: 2
     }).setOrigin(0, 0.5).setDepth(1503);
     this.uiLayer.add(this.manaGainText);
-    this.spellChargeBar = this.createHudBar(986, top + 128, 120, 16, 0xffd24d, null, 1502);
+    this.spellChargeBar = this.createHudBar(984, top + 127, 124, 18, 0xffd24d, null, 1502);
     this.uiLayer.add(this.spellChargeBar.items);
     this.spellChargeText = this.add.text(1046, top + 136, '⚡ ГОТОВО', {
-      fontSize: '10px', fontFamily: 'Arial', fontStyle: 'bold',
-      color: '#ffffff', stroke: '#050a14', strokeThickness: 3
+      fontSize: '11px', fontFamily: 'Arial', fontStyle: 'bold',
+      color: '#241602', stroke: '#fff2b0', strokeThickness: 1
     }).setOrigin(0.5).setDepth(1506);
     this.uiLayer.add(this.spellChargeText);
     this.killsText = this.add.text(1232, top + 136, 'Повержено: 0', {
