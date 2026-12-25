@@ -3,7 +3,6 @@
     {
       "name": "Первые разведчики",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -15,7 +14,6 @@
     {
       "name": "Новая угроза",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -31,7 +29,6 @@
     {
       "name": "Быстрые крысы",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -47,7 +44,6 @@
     {
       "name": "Смешанная атака",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -67,7 +63,6 @@
     {
       "name": "Появление шамана",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -87,7 +82,6 @@
     {
       "name": "Первый танк",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -111,7 +105,6 @@
     {
       "name": "Шаманская поддержка",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -139,7 +132,6 @@
     {
       "name": "Тяжёлый заслон",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -167,7 +159,6 @@
     {
       "name": "Атака с флангов",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -199,7 +190,6 @@
     {
       "name": "Натиск",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -231,7 +221,6 @@
     {
       "name": "Большая орда",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -263,7 +252,6 @@
     {
       "name": "Стальной прорыв",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -295,7 +283,6 @@
     {
       "name": "Тёмная стая",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -327,7 +314,6 @@
     {
       "name": "Последний рубеж",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {
@@ -359,7 +345,6 @@
     {
       "name": "Финальная битва — Крысиный король",
       "spawnInterval": 320,
-      "groupDelay": 450,
       "intermission": 6500,
       "groups": [
         {

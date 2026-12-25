@@ -4,3 +4,8 @@ android/
 .DS_Store
 *.log
 .env
+.env.*
+*.apk
+*.aab
+*.keystore
+*.jks

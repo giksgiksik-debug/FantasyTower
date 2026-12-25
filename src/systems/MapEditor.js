@@ -107,12 +107,13 @@ export default class MapEditor {
   }
 
   isUiPointer(pointer) {
+    const worldPoint = this.scene.cameras?.main?.getWorldPoint(pointer.x, pointer.y) || { x: pointer.x, y: pointer.y };
     const objects = [
       ...this.controls.flatMap(item => [item.bg, item.label]),
       this.infoText, this.statusText
     ].filter(Boolean);
     return objects.some(object => object.active && object.visible &&
-      object.getBounds().contains(pointer.x, pointer.y));
+      object.getBounds().contains(worldPoint.x, worldPoint.y));
   }
 
   activate(id) {
@@ -304,8 +305,12 @@ export default class MapEditor {
   }
 
   showStatus(message) {
+    this.statusTimer?.remove(false);
     this.statusText?.setText(message);
-    this.scene.time.delayedCall(2200, () => this.statusText?.setText(''));
+    this.statusTimer = this.scene.time.delayedCall(2200, () => {
+      this.statusTimer = null;
+      this.statusText?.setText('');
+    });
   }
 
   redraw() {
@@ -327,11 +332,11 @@ export default class MapEditor {
       });
     });
     if (this.roadPoints.length >= 2) {
-      const flat = this.roadPoints.flatMap(point => [point.x, point.y]);
+      const roadLine = new Phaser.Curves.Spline(this.roadPoints.flatMap(point => [point.x, point.y]));
       this.graphics.lineStyle(12, 0x00e879, 0.28);
-      new Phaser.Curves.Spline(flat).draw(this.graphics, 320);
+      roadLine.draw(this.graphics, 320);
       this.graphics.lineStyle(5, 0x9dffcf, 0.98);
-      new Phaser.Curves.Spline(flat).draw(this.graphics, 320);
+      roadLine.draw(this.graphics, 320);
     }
     this.roadPoints.forEach((point, index) =>
       this.drawMarker(point, index, 0xffd34e, this.mode === 'road' && index === this.selectedIndex, false));
@@ -384,6 +389,8 @@ export default class MapEditor {
   }
 
   destroy() {
+    this.statusTimer?.remove(false);
+    this.statusTimer = null;
     this.scene.setMapEditorTransform(1, 0, 0);
     this.scene.input.off('pointerdown', this.pointerDownHandler);
     this.scene.input.off('pointermove', this.pointerMoveHandler);

@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import BootScene from './scenes/BootScene.js';
 import GameScene from './scenes/GameScene.js';
-import EraserGalleryScene from './scenes/EraserGalleryScene.js';
 import './style.css';
 
 async function startEraserGallery() {
@@ -27,7 +26,7 @@ async function startEraserGallery() {
   document.body.append(grid);
 
   try {
-    const response = await fetch('/assets/eraser/runtime-manifest.json?cache=' + Date.now(), { cache: 'no-store' });
+    const response = await fetch('./assets/eraser/runtime-manifest.json?cache=' + Date.now(), { cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status + ' while loading runtime-manifest.json');
     const manifest = await response.json();
     const assets = Array.isArray(manifest.images) ? manifest.images : [];
@@ -40,7 +39,7 @@ async function startEraserGallery() {
       const image = document.createElement('img');
       image.loading = 'lazy';
       image.alt = asset.path || asset.key || 'Eraser asset';
-      image.src = '/assets/eraser/' + asset.path.split('/').map(encodeURIComponent).join('/');
+      image.src = './assets/eraser/' + asset.path.split('/').map(encodeURIComponent).join('/');
       image.style.cssText = 'width:100%;height:105px;object-fit:contain';
       image.onerror = () => {
         image.remove();
@@ -79,9 +78,8 @@ if (new URLSearchParams(window.location.search).get('eraser') === '1') {
       width: 1280,
       height: 720
     },
-    // Open the map editor directly when ?mapedit=1 is present.
-    // Keep GameScene registered so the editor's back button still works.
-    scene: [BootScene, GameScene, EraserGalleryScene],
+    // Open the map editor directly when ?editor=1 is present.
+    scene: [BootScene, GameScene],
     render: {
       antialias: true,
       pixelArt: false,

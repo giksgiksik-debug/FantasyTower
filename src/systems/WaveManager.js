@@ -23,6 +23,7 @@ export default class WaveManager {
     this.waveIndex = index;
     this.scene.waveNumber = index + 1;
     this.activeEnemies = 0;
+    this.removedInWave = 0;
     this.spawnedInQueue = 0;
     this.spawning = true;
     this.intermissionScheduled = false;
@@ -76,6 +77,8 @@ export default class WaveManager {
     if (enemy) {
       enemy.waveTracked = true;
       this.activeEnemies += 1;
+    } else {
+      this.removedInWave = (this.removedInWave || 0) + 1;
     }
     this.spawnedInQueue += 1;
 
@@ -87,6 +90,8 @@ export default class WaveManager {
     if (!enemy?.waveTracked) return;
     enemy.waveTracked = false;
     this.activeEnemies = Math.max(0, this.activeEnemies - 1);
+    this.removedInWave = (this.removedInWave || 0) + 1;
+    this.scene.updateWaveProgress?.(this.waveIndex + 1, this.waves.length, this.removedInWave, this.spawnQueue.length, this.currentStatus || 'АТАКА');
     this.checkWaveCleared();
   }
   checkWaveCleared() {
@@ -102,14 +107,17 @@ export default class WaveManager {
     this.schedule(wave?.intermission ?? 6500, () => this.beginWave(this.waveIndex + 1));
   }
   updateTitle(status) {
+    this.currentStatus = status;
     const current = Math.max(0, this.waveIndex + 1);
     this.scene.waveGoalTitle?.setText('ВОЛНА ' + current + '/' + this.waves.length + ' · ' + status);
+    this.scene.updateWaveProgress?.(current, this.waves.length, this.removedInWave || 0, this.spawnQueue.length, status);
   }
   finishCampaign() {
     if (this.complete || this.destroyed) return;
     this.complete = true;
     this.spawning = false;
     this.updateTitle('ПОБЕДА!');
+    this.scene.onCampaignVictory?.();
   }
   schedule(delay, callback) {
     if (this.destroyed) return;
