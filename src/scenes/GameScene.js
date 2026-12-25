@@ -118,8 +118,10 @@ export default class GameScene extends Phaser.Scene {
     this.time.timeScale = 1;
     this.tweens.resumeAll();
     this.sound.resumeAll();
+    this.cameras.main.setRoundPixels(true);
     const { width, height } = this.scale;
-    this.background = this.add.rectangle(0, 0, width, height, 0x14251d).setOrigin(0).setDepth(-10);
+    this.background = this.add.rectangle(0, 0, width, height, 0x08101c).setOrigin(0).setDepth(-10);
+    this.backdropGraphics = this.add.graphics().setDepth(-5);
     const params = new URLSearchParams(window.location.search);
     this.assetGalleryMode = params.get('assets') === '1';
     this.mapEditorMode = params.get('editor') === '1';
@@ -155,6 +157,11 @@ export default class GameScene extends Phaser.Scene {
       this.tweens.resumeAll();
       this.sound.resumeAll();
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize, this);
+      if (this.fullscreenChangeHandler) {
+        document.removeEventListener('fullscreenchange', this.fullscreenChangeHandler);
+        document.removeEventListener('webkitfullscreenchange', this.fullscreenChangeHandler);
+        this.fullscreenChangeHandler = null;
+      }
       this.waveManager?.destroy();
       this.waveManager = null;
       this.towers.forEach((tower) => {
@@ -467,6 +474,66 @@ export default class GameScene extends Phaser.Scene {
     return [line, text];
   }
 
+  getTextResolution() {
+    return Math.min(3, Math.max(2, window.devicePixelRatio || 2));
+  }
+
+  sharpenTexts(root) {
+    if (!root) return;
+    const res = this.getTextResolution();
+    const visit = (obj) => {
+      if (!obj) return;
+      if (Array.isArray(obj)) {
+        obj.forEach(visit);
+        return;
+      }
+      if (typeof obj.setResolution === 'function' && obj.type === 'Text') {
+        obj.setResolution(res);
+      }
+      if (Array.isArray(obj.list)) obj.list.forEach(visit);
+    };
+    visit(root);
+  }
+
+  drawFullscreenIcon(g, isFullscreen) {
+    g.clear();
+    g.lineStyle(2.5, 0xffe6a3, 0.98);
+    if (isFullscreen) {
+      // Inward corners (exit fullscreen)
+      g.beginPath();
+      g.moveTo(-10, -4); g.lineTo(-4, -4); g.lineTo(-4, -10);
+      g.moveTo(10, -4); g.lineTo(4, -4); g.lineTo(4, -10);
+      g.moveTo(-10, 4); g.lineTo(-4, 4); g.lineTo(-4, 10);
+      g.moveTo(10, 4); g.lineTo(4, 4); g.lineTo(4, 10);
+      g.strokePath();
+    } else {
+      // Outward corners (enter fullscreen)
+      g.beginPath();
+      g.moveTo(-10, -4); g.lineTo(-10, -10); g.lineTo(-4, -10);
+      g.moveTo(4, -10); g.lineTo(10, -10); g.lineTo(10, -4);
+      g.moveTo(-10, 4); g.lineTo(-10, 10); g.lineTo(-4, 10);
+      g.moveTo(4, 10); g.lineTo(10, 10); g.lineTo(10, 4);
+      g.strokePath();
+    }
+  }
+
+  toggleFullscreen(icon) {
+    try {
+      const doc = document;
+      const el = doc.documentElement;
+      const active = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+      if (!active) {
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) Promise.resolve(req.call(el)).then(() => this.drawFullscreenIcon(icon, true)).catch(() => {});
+      } else {
+        const exit = doc.exitFullscreen || doc.webkitExitFullscreen;
+        if (exit) Promise.resolve(exit.call(doc)).then(() => this.drawFullscreenIcon(icon, false)).catch(() => {});
+      }
+    } catch {
+      // Ignore fullscreen API rejections in restricted WebViews.
+    }
+  }
+
   drawMuteIcon(g, muted) {
     g.clear();
     const color = muted ? 0xff7777 : 0xffe6a3;
@@ -506,53 +573,53 @@ export default class GameScene extends Phaser.Scene {
 
     const drawPill = (x, y, w, h, stroke = 0x526d94, fill = 0x0d1728) => {
       const pill = this.add.graphics().setDepth(1801);
-      pill.fillStyle(fill, 0.92);
+      pill.fillStyle(fill, 0.94);
       pill.fillRoundedRect(x, y, w, h, 10);
-      pill.lineStyle(1.5, stroke, 0.9);
+      pill.lineStyle(1.5, stroke, 0.92);
       pill.strokeRoundedRect(x, y, w, h, 10);
       this.uiLayer.add(pill);
     };
-    const labelStyle = { fontSize: '11px', fontFamily: 'Arial', fontStyle: 'bold', color: '#9cb4d6' };
-    const valueStyle = { fontSize: '13px', fontFamily: 'Arial', fontStyle: 'bold', color: '#ffffff', stroke: '#050a14', strokeThickness: 3 };
+    const labelStyle = { fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold', color: '#bcd2f0' };
+    const valueStyle = { fontSize: '14px', fontFamily: 'Arial', fontStyle: 'bold', color: '#ffffff', stroke: '#050a14', strokeThickness: 2 };
 
     // 1. Castle HP gauge (sprite_35 = red heart, 163x146)
-    drawPill(16, 8, 286, 48, 0x3f8f63);
+    drawPill(16, 8, 272, 48, 0x3f8f63);
     this.uiLayer.add(addSprite(this, 'sprite_35', 44, 32, { scale: 0.23, depth: 1805 }));
-    this.uiLayer.add(this.add.text(72, 13, 'ЗАМОК', labelStyle).setDepth(1805));
-    this.hpBar = this.createHudBar(72, 29, 214, 18, 0x37d67a, null, 1802);
+    this.uiLayer.add(this.add.text(72, 11, 'ЗАМОК', labelStyle).setDepth(1805));
+    this.hpBar = this.createHudBar(72, 29, 200, 19, 0x37d67a, null, 1802);
     this.uiLayer.add(this.hpBar.items);
-    this.hpText = this.add.text(179, 38, '', valueStyle).setOrigin(0.5).setDepth(1806);
+    this.hpText = this.add.text(172, 38.5, '', valueStyle).setOrigin(0.5).setDepth(1806);
     this.uiLayer.add(this.hpText);
 
     // 2. Mana gauge with 50-mana Lightning threshold marker (sprite_34 = blue crystal, 149x202)
-    drawPill(314, 8, 286, 48, 0x2f7ec7);
-    this.uiLayer.add(addSprite(this, 'sprite_34', 342, 32, { scale: 0.19, depth: 1805 }));
-    this.uiLayer.add(this.add.text(370, 13, 'МАНА  ·  ⚡50', { ...labelStyle, color: '#8ad8ff' }).setDepth(1805));
-    this.manaBar = this.createHudBar(370, 29, 214, 18, 0x2fb7ff, 50 / MAX_MANA, 1802);
+    drawPill(300, 8, 272, 48, 0x2f7ec7);
+    this.uiLayer.add(addSprite(this, 'sprite_34', 328, 32, { scale: 0.19, depth: 1805 }));
+    this.uiLayer.add(this.add.text(356, 11, 'МАНА · ⚡50', { ...labelStyle, color: '#9de2ff' }).setDepth(1805));
+    this.manaBar = this.createHudBar(356, 29, 200, 19, 0x2fb7ff, 50 / MAX_MANA, 1802);
     this.uiLayer.add(this.manaBar.items);
-    this.manaText = this.add.text(477, 38, '', valueStyle).setOrigin(0.5).setDepth(1806);
+    this.manaText = this.add.text(456, 38.5, '', valueStyle).setOrigin(0.5).setDepth(1806);
     this.uiLayer.add(this.manaText);
 
     // 3. Campaign Wave progress gauge (sprite_39 = gold star, 161x154)
-    drawPill(612, 8, 282, 48, 0xb88f3d);
-    this.uiLayer.add(addSprite(this, 'sprite_39', 640, 32, { scale: 0.23, depth: 1805 }));
-    this.uiLayer.add(this.add.text(668, 13, 'ПРОГРЕСС КАМПАНИИ', { ...labelStyle, color: '#f3d485' }).setDepth(1805));
-    this.topWaveBar = this.createHudBar(668, 29, 210, 18, 0xf2b942, null, 1802);
+    drawPill(584, 8, 268, 48, 0xb88f3d);
+    this.uiLayer.add(addSprite(this, 'sprite_39', 612, 32, { scale: 0.23, depth: 1805 }));
+    this.uiLayer.add(this.add.text(640, 11, 'ПРОГРЕСС КАМПАНИИ', { ...labelStyle, color: '#f8df9c' }).setDepth(1805));
+    this.topWaveBar = this.createHudBar(640, 29, 196, 19, 0xf2b942, null, 1802);
     this.uiLayer.add(this.topWaveBar.items);
-    this.topWaveText = this.add.text(773, 38, '', valueStyle).setOrigin(0.5).setDepth(1806);
+    this.topWaveText = this.add.text(738, 38.5, '', valueStyle).setOrigin(0.5).setDepth(1806);
     this.uiLayer.add(this.topWaveText);
 
     // 4. Gold counter pill (sprite_33 = gold coin, 143x152)
-    drawPill(906, 8, 166, 48, 0xd4a442, 0x1d180e);
-    this.uiLayer.add(addSprite(this, 'sprite_33', 936, 32, { scale: 0.24, depth: 1805 }));
-    this.uiLayer.add(this.add.text(964, 12, 'ЗОЛОТО', { ...labelStyle, color: '#e6c56e' }).setDepth(1805));
-    this.goldText = this.add.text(964, 27, '', {
-      fontSize: '21px', fontFamily: 'Arial', fontStyle: 'bold',
-      color: '#ffe073', stroke: '#291a04', strokeThickness: 3
+    drawPill(864, 8, 170, 48, 0xd4a442, 0x1d180e);
+    this.uiLayer.add(addSprite(this, 'sprite_33', 894, 32, { scale: 0.24, depth: 1805 }));
+    this.uiLayer.add(this.add.text(922, 11, 'ЗОЛОТО', { ...labelStyle, color: '#f0cf78' }).setDepth(1805));
+    this.goldText = this.add.text(922, 26, '', {
+      fontSize: '22px', fontFamily: 'Arial', fontStyle: 'bold',
+      color: '#ffe073', stroke: '#291a04', strokeThickness: 2
     }).setDepth(1806);
     this.uiLayer.add(this.goldText);
 
-    // 5. Action buttons: Pause (sprite_29 = round pause, 152x153), Sound Mute, Restart
+    // 5. Action buttons: Pause, Mute, Fullscreen, Restart
     const makeTopIconBtn = (x, child, onClick) => {
       const btnBg = this.add.graphics().setDepth(1801);
       btnBg.fillStyle(0x16243b, 0.96);
@@ -565,22 +632,33 @@ export default class GameScene extends Phaser.Scene {
       return child;
     };
 
-    const pauseButton = addSprite(this, 'sprite_29', 1110, 32, { scale: 0.24, depth: 1805 });
-    makeTopIconBtn(1110, pauseButton, () => this.togglePause(pauseButton));
+    const pauseButton = addSprite(this, 'sprite_29', 1073, 32, { scale: 0.24, depth: 1805 });
+    makeTopIconBtn(1073, pauseButton, () => this.togglePause(pauseButton));
 
-    const muteButton = this.add.graphics().setPosition(1168, 32).setDepth(1805);
+    const muteButton = this.add.graphics().setPosition(1129, 32).setDepth(1805);
     this.drawMuteIcon(muteButton, this.sound.mute);
     this.muteButton = muteButton;
-    makeTopIconBtn(1168, muteButton, () => {
+    makeTopIconBtn(1129, muteButton, () => {
       this.sound.mute = !this.sound.mute;
       this.drawMuteIcon(muteButton, this.sound.mute);
     });
 
-    const restartIcon = this.add.text(1226, 31, '↻', {
+    const fsIcon = this.add.graphics().setPosition(1185, 32).setDepth(1805);
+    const syncFsIcon = () => {
+      if (!fsIcon?.active) return;
+      this.drawFullscreenIcon(fsIcon, Boolean(document.fullscreenElement || document.webkitFullscreenElement));
+    };
+    syncFsIcon();
+    this.fullscreenChangeHandler = syncFsIcon;
+    document.addEventListener('fullscreenchange', syncFsIcon);
+    document.addEventListener('webkitfullscreenchange', syncFsIcon);
+    makeTopIconBtn(1185, fsIcon, () => this.toggleFullscreen(fsIcon));
+
+    const restartIcon = this.add.text(1241, 31, '↻', {
       fontSize: '26px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#ffe6a3', stroke: '#0b1220', strokeThickness: 2
     }).setOrigin(0.5).setDepth(1805);
-    makeTopIconBtn(1226, restartIcon, () => this.scene.restart());
+    makeTopIconBtn(1241, restartIcon, () => this.scene.restart());
 
     if (import.meta.env?.DEV) {
       const editorButton = this.add.text(1264, MAP_TOP + 10, 'РЕДАКТОР КАРТЫ', {
@@ -596,6 +674,7 @@ export default class GameScene extends Phaser.Scene {
       this.uiLayer.add(editorButton);
     }
 
+    this.sharpenTexts(this.uiLayer);
     this.updateHud();
   }
 
@@ -771,13 +850,13 @@ export default class GameScene extends Phaser.Scene {
         .setOrigin(0.4866, 0.7768)
         .setScale(0.205 * CAT_TOWER_DISPLAY_MULTIPLIER);
 
-      const name = this.add.text(-cardW / 2 + 76, -15, style.label, {
-        fontSize: '14px', fontFamily: 'Arial', fontStyle: 'bold',
-        color: '#ffffff', stroke: '#070b14', strokeThickness: 3
+      const name = this.add.text(-cardW / 2 + 76, -16, style.label, {
+        fontSize: '15px', fontFamily: 'Arial', fontStyle: 'bold',
+        color: '#ffffff', stroke: '#070b14', strokeThickness: 2
       }).setOrigin(0, 0.5);
 
       const role = this.add.text(-cardW / 2 + 76, 3, style.role, {
-        fontSize: '11px', fontFamily: 'Arial', color: '#b4c6de'
+        fontSize: '12px', fontFamily: 'Arial', color: '#c4d5ec'
       }).setOrigin(0, 0.5);
 
       const pricePlate = this.add.graphics();
@@ -787,7 +866,7 @@ export default class GameScene extends Phaser.Scene {
       pricePlate.strokeRoundedRect(cardW / 2 - 76, 8, 66, 23, 6);
       const coin = addSprite(this, 'sprite_33', cardW / 2 - 61, 19.5, { scale: 0.115 });
       const price = this.add.text(cardW / 2 - 28, 19.5, String(cfg.cost), {
-        fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
+        fontSize: '13px', fontFamily: 'Arial', fontStyle: 'bold',
         color: '#ffe073', stroke: '#000000', strokeThickness: 2
       }).setOrigin(0.5);
 
@@ -814,16 +893,16 @@ export default class GameScene extends Phaser.Scene {
     waveCard.strokeRoundedRect(854, top + 52, 390, 56, 10);
     this.uiLayer.add(waveCard);
     this.uiLayer.add(addSprite(this, 'sprite_37', 882, top + 80, { scale: 0.24, depth: 1503 }));
-    this.waveGoalTitle = this.add.text(910, top + 67, `ВОЛНА ${this.waveNumber}/${this.maxWaves} · АТАКА`, {
+    this.waveGoalTitle = this.add.text(910, top + 66, `ВОЛНА ${this.waveNumber}/${this.maxWaves} · АТАКА`, {
       fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
-      color: '#ffdf85', stroke: '#0c121e', strokeThickness: 3
+      color: '#ffdf85', stroke: '#0c121e', strokeThickness: 2
     }).setOrigin(0, 0.5).setDepth(1503);
     this.uiLayer.add(this.waveGoalTitle);
-    this.waveProgressBar = this.createHudBar(910, top + 82, 318, 16, 0xff9b3d, null, 1502);
+    this.waveProgressBar = this.createHudBar(910, top + 82, 318, 18, 0xff9b3d, null, 1502);
     this.uiLayer.add(this.waveProgressBar.items);
-    this.waveProgressText = this.add.text(1069, top + 90, 'Подготовка...', {
-      fontSize: '11px', fontFamily: 'Arial', fontStyle: 'bold',
-      color: '#ffffff', stroke: '#050a14', strokeThickness: 3
+    this.waveProgressText = this.add.text(1069, top + 91, 'Подготовка...', {
+      fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
+      color: '#ffffff', stroke: '#050a14', strokeThickness: 2
     }).setOrigin(0.5).setDepth(1506);
     this.uiLayer.add(this.waveProgressText);
 
@@ -836,20 +915,20 @@ export default class GameScene extends Phaser.Scene {
     this.uiLayer.add(statsCard);
 
     this.manaGainText = this.add.text(868, top + 136, `Мана: ${this.mana}/${MAX_MANA}`, {
-      fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
-      color: '#8ce3ff', stroke: '#070b14', strokeThickness: 2
+      fontSize: '13px', fontFamily: 'Arial', fontStyle: 'bold',
+      color: '#9ce6ff', stroke: '#070b14', strokeThickness: 2
     }).setOrigin(0, 0.5).setDepth(1503);
     this.uiLayer.add(this.manaGainText);
-    this.spellChargeBar = this.createHudBar(984, top + 127, 124, 18, 0xffd24d, null, 1502);
+    this.spellChargeBar = this.createHudBar(984, top + 126, 124, 20, 0xffd24d, null, 1502);
     this.uiLayer.add(this.spellChargeBar.items);
     this.spellChargeText = this.add.text(1046, top + 136, '⚡ ГОТОВО', {
-      fontSize: '11px', fontFamily: 'Arial', fontStyle: 'bold',
+      fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#241602', stroke: '#fff2b0', strokeThickness: 1
     }).setOrigin(0.5).setDepth(1506);
     this.uiLayer.add(this.spellChargeText);
     this.killsText = this.add.text(1232, top + 136, 'Повержено: 0', {
-      fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
-      color: '#f2d99b', stroke: '#070b14', strokeThickness: 2
+      fontSize: '13px', fontFamily: 'Arial', fontStyle: 'bold',
+      color: '#f7dfa4', stroke: '#070b14', strokeThickness: 2
     }).setOrigin(1, 0.5).setDepth(1503);
     this.uiLayer.add(this.killsText);
 
@@ -860,11 +939,12 @@ export default class GameScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
     this.spellBtnText = this.add.text(1049, top + 189, '⚡  РАЗРЯД  ·  50 МАНЫ', {
       fontSize: '16px', fontFamily: 'Arial', fontStyle: 'bold',
-      color: '#fff6d8', stroke: '#3a2208', strokeThickness: 3, letterSpacing: 1
+      color: '#fff6d8', stroke: '#3a2208', strokeThickness: 2, letterSpacing: 1
     }).setOrigin(0.5).setDepth(1504);
     this.uiLayer.add([this.spellBtnGlow, this.spellBtnBg, this.spellBtnText]);
     this.spellBtnBg.on('pointerdown', () => this.castLightningSpell());
 
+    this.sharpenTexts(this.uiLayer);
     this.updateWaveProgress(this.waveNumber, this.maxWaves, this.waveCleared, this.waveTotal, this.waveStatus);
     this.refreshCardStates();
     this.refreshSpellButton();
@@ -1107,6 +1187,7 @@ export default class GameScene extends Phaser.Scene {
     ui.setData('targetLabel', targetLabel);
     ui.setData('targetButton', targetButton);
     ui.setData('upgradeButton', upgradeButton);
+    this.sharpenTexts(ui);
     this.refreshTowerSettings();
   }
 
@@ -2038,6 +2119,7 @@ export default class GameScene extends Phaser.Scene {
       strokeThickness: 3
     }).setOrigin(0.5).setDepth(3002).setInteractive({ useHandCursor: true });
     restartBtn.on('pointerdown', () => this.scene.restart());
+    this.sharpenTexts([title, subtitle, restartBtn]);
     this.uiLayer.add([overlay, title, subtitle, restartBtn]);
   }
 
@@ -2463,9 +2545,43 @@ export default class GameScene extends Phaser.Scene {
   fitWorld(width, height) {
     if (!this.worldRoot) return;
     const scale = Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT);
+    const offsetX = Math.round((width - DESIGN_WIDTH * scale) / 2);
+    const offsetY = Math.round((height - DESIGN_HEIGHT * scale) / 2);
     this.worldRoot.setScale(scale);
-    this.worldRoot.setPosition((width - DESIGN_WIDTH * scale) / 2,
-      (height - DESIGN_HEIGHT * scale) / 2);
+    this.worldRoot.setPosition(offsetX, offsetY);
+
+    if (this.backdropGraphics) {
+      const g = this.backdropGraphics;
+      const topEndY = Math.round(offsetY + MAP_TOP * scale);
+      const bottomStartY = Math.round(offsetY + (MAP_TOP + MAP_HEIGHT) * scale);
+      const borderW = Math.max(1, Math.round(2 * scale));
+      const highlightW = Math.max(1, Math.round(scale));
+      g.clear();
+      // Full-bleed top HUD band + gold bottom edge
+      if (topEndY > 0) {
+        g.fillGradientStyle(0x132038, 0x132038, 0x09101f, 0x09101f, 1);
+        g.fillRect(0, 0, width, topEndY);
+        g.fillStyle(0xc89d42, 0.92);
+        g.fillRect(0, topEndY - borderW, width, borderW);
+        g.fillStyle(0xffe6a6, 0.25);
+        g.fillRect(0, topEndY - borderW - highlightW, width, highlightW);
+      }
+      // Subtle forest-slate flank backdrop beside the map
+      const midH = Math.max(0, bottomStartY - topEndY);
+      if (midH > 0) {
+        g.fillStyle(0x0b1613, 1);
+        g.fillRect(0, topEndY, width, midH);
+      }
+      // Full-bleed bottom dock band + gold top edge
+      if (bottomStartY < height) {
+        g.fillGradientStyle(0x101c30, 0x101c30, 0x060b16, 0x060b16, 1);
+        g.fillRect(0, bottomStartY, width, height - bottomStartY);
+        g.fillStyle(0xc89d42, 0.92);
+        g.fillRect(0, bottomStartY, width, borderW);
+        g.fillStyle(0xffe6a6, 0.24);
+        g.fillRect(0, bottomStartY + borderW, width, highlightW);
+      }
+    }
   }
 
   renderAssetGallery(width, height) {

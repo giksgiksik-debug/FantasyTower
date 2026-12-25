@@ -71,7 +71,7 @@ if (new URLSearchParams(window.location.search).get('eraser') === '1') {
   const config = {
     type: Phaser.AUTO,
     parent: 'game',
-    backgroundColor: '#101827',
+    backgroundColor: '#08101c',
     scale: {
       mode: Phaser.Scale.RESIZE,
       autoCenter: Phaser.Scale.CENTER_BOTH,
