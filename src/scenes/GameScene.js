@@ -10,6 +10,7 @@ import { CAT_ARTILLERY_DIRECTIONS, CAT_ARTILLERY_ANIMS, CAT_ARTILLERY_MUZZLE, ca
 import { CAT_ICE_MAGE_DIRECTIONS, CAT_ICE_MAGE_MUZZLE, catIceMageDirectionIndex, CAT_ICE_MAGE_REQUIRED_TEXTURES } from '../systems/CatIceMage.js';
 import { CAT_ELECTRO_DIRECTIONS, CAT_ELECTRO_MUZZLE, catElectroDirectionIndex, CAT_ELECTRO_REQUIRED_TEXTURES } from '../systems/CatElectro.js';
 import { CAT_SLEEP_MAGE_DIRECTIONS, CAT_SLEEP_MAGE_MUZZLE, catSleepMageDirectionIndex, CAT_SLEEP_MAGE_REQUIRED_TEXTURES } from '../systems/CatSleepMage.js';
+import { CAT_KAMIKAZE_DIRECTIONS, catKamikazeDirectionIndex, CAT_KAMIKAZE_REQUIRED_TEXTURES } from '../systems/CatKamikaze.js';
 import WaveManager from '../systems/WaveManager.js';
 import WAVE_CONFIG from '../data/waves.json';
 
@@ -27,13 +28,14 @@ const ENEMY_CONFIGS = Object.freeze({
   rat_kamikaze:  { tier: 6, animated: true, animationPrefix: 'rat_kamikaze', scale: 0.43, hp: 58, reward: 18, duration: 11500, stepSpeed: 20, hop: 3, tilt: 4, castleDamage: 3 },
   rat_king:      { tier: 7, animated: true, animationPrefix: 'rat_king', scale: 0.68, hp: 1600, reward: 200, duration: 42000, stepSpeed: 4, hop: 0, tilt: 1, castleDamage: 3 }
 });
-const TOWER_CARD_ORDER = ['archer', 'artillery', 'ice_mage', 'electro', 'sleep_mage'];
+const TOWER_CARD_ORDER = ['archer', 'artillery', 'ice_mage', 'electro', 'sleep_mage', 'kamikaze'];
 const CARD_STYLES = Object.freeze({
   archer: { accent: 0x38d96b, bgTint: 0x163824, label: 'Лучник' },
   artillery: { accent: 0xffa34d, bgTint: 0x3b2818, label: 'Артиллерия' },
   ice_mage: { accent: 0x69dfff, bgTint: 0x17384a, label: 'Ледяной маг' },
   electro: { accent: 0x79eaff, bgTint: 0x173b4a, label: 'Электрокот' },
   sleep_mage: { accent: 0xc7a5ff, bgTint: 0x302344, label: 'Маг сна' },
+  kamikaze: { accent: 0xff7447, bgTint: 0x42251e, label: 'Кот-камикадзе' },
 });
 const GEM_COLORS = Object.freeze({
   gem_purple: 0xc855ff, gem_yellow: 0xffd633, gem_green: 0x38e06b,
@@ -77,6 +79,7 @@ export default class GameScene extends Phaser.Scene {
     this.iceMageAvailable = false;
     this.electroAvailable = false;
     this.sleepMageAvailable = false;
+    this.kamikazeAvailable = false;
     this.worldRoot = null;
     this.roadPath = null;
     this.mapEditor = null;
@@ -97,6 +100,8 @@ export default class GameScene extends Phaser.Scene {
       CAT_ELECTRO_REQUIRED_TEXTURES.every((key) => this.textures.exists(key));
     this.sleepMageAvailable = this.registry.get('catSleepMageAvailable') === true &&
       CAT_SLEEP_MAGE_REQUIRED_TEXTURES.every((key) => this.textures.exists(key));
+    this.kamikazeAvailable = this.registry.get('catKamikazeAvailable') === true &&
+      CAT_KAMIKAZE_REQUIRED_TEXTURES.every((key) => this.textures.exists(key));
 
     if (this.assetGalleryMode) {
       this.renderAssetGallery(width, height);
@@ -216,6 +221,7 @@ export default class GameScene extends Phaser.Scene {
         continue;
       }
       if (tower.isCatSleepMage) { this.updateCatSleepMage(tower, target, time); continue; }
+      if (tower.isCatKamikaze) { this.updateCatKamikaze(tower, target, time); continue; }
       if (time - tower.lastShotTime < tower.cfg.fireRate) continue;
       if (target) {
         tower.lastShotTime = time;
@@ -420,6 +426,7 @@ export default class GameScene extends Phaser.Scene {
     TOWER_CARD_ORDER.filter((key) => key !== 'ice_mage' || this.iceMageAvailable)
       .filter((key) => key !== 'electro' || this.electroAvailable)
       .filter((key) => key !== 'sleep_mage' || this.sleepMageAvailable)
+      .filter((key) => key !== 'kamikaze' || this.kamikazeAvailable)
       .forEach((key, index) => {
         const cfg = TOWER_TYPES[key], style = CARD_STYLES[key];
         const col = index % 3, row = Math.floor(index / 3);
@@ -429,7 +436,8 @@ export default class GameScene extends Phaser.Scene {
         card.fillStyle(style.bgTint, 1); card.fillRoundedRect(-116, -34, 232, 68, 8);
         card.lineStyle(2, style.accent, 0.95); card.strokeRoundedRect(-116, -34, 232, 68, 8);
         const iconKey = { artillery: 'cat_artillery_idle', ice_mage: 'cat_ice_mage_idle',
-          electro: 'cat_electro_idle', sleep_mage: 'cat_sleep_mage_idle', archer: 'cat_tower_idle' }[key];
+          electro: 'cat_electro_idle', sleep_mage: 'cat_sleep_mage_idle',
+          kamikaze: 'cat_kamikaze_idle', archer: 'cat_tower_idle' }[key];
         const icon = this.add.sprite(-82, 0, iconKey, 0).setOrigin(0.4866, 0.7768).setScale(0.205);
         const name = this.add.text(-48, -13, style.label, { fontSize: '13px', fontFamily: 'Arial',
           fontStyle: 'bold', color: '#ffffff', stroke: '#000000', strokeThickness: 2 }).setOrigin(0, 0.5);
@@ -570,6 +578,7 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
     if (cfg.id === 'sleep_mage' && !this.sleepMageAvailable) return;
+    if (cfg.id === 'kamikaze' && !this.kamikazeAvailable) return;
 
     this.gold -= cfg.cost;
     pad.occupied = true;
@@ -580,11 +589,12 @@ export default class GameScene extends Phaser.Scene {
     const isCatIceMage = cfg.id === 'ice_mage';
     const isCatElectro = cfg.id === 'electro';
     const isCatSleepMage = cfg.id === 'sleep_mage';
+    const isCatKamikaze = cfg.id === 'kamikaze';
     // Sort by the sprite's actual ground-contact point (its configured origin).
     // Enemies use their container.y as the corresponding ground reference.
     // Reduce every tower's final display size by 10% while keeping the
     // same ground anchor and depth-sorting behavior.
-    const towerScale = (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro || isCatSleepMage) ? 0.586705275 : 0.3519;
+    const towerScale = (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro || isCatSleepMage || isCatKamikaze) ? 0.586705275 : 0.3519;
     // Depth is determined by the shared ground-contact line, not sprite height.
     // This lets a rat in front of the tower render over it, and a rat behind it
     // remain occluded by the tower, regardless of either sprite's dimensions.
@@ -604,15 +614,18 @@ export default class GameScene extends Phaser.Scene {
             : isCatSleepMage
               ? this.add.sprite(pad.x, towerGroundY, 'cat_sleep_mage_idle', 0)
                   .setOrigin(0.4866, 0.7768).setScale(towerScale).setDepth(towerGroundY)
-              : this.add.sprite(pad.x, towerGroundY, 'game-atlas', cfg.frame)
+              : isCatKamikaze
+                ? this.add.sprite(pad.x, towerGroundY, 'cat_kamikaze_idle', 0)
+                    .setOrigin(0.4866, 0.7768).setScale(towerScale).setDepth(towerGroundY)
+                : this.add.sprite(pad.x, towerGroundY, 'game-atlas', cfg.frame)
                 .setOrigin(0.5, 0.85).setScale(0.1).setDepth(towerGroundY);
     this.gameLayer.add(sprite);
-    this.tweens.add({ targets: sprite, scaleX: (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro || isCatSleepMage) ? towerScale : 0.3519,
-      scaleY: (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro || isCatSleepMage) ? towerScale : 0.3519,
+    this.tweens.add({ targets: sprite, scaleX: (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro || isCatSleepMage || isCatKamikaze) ? towerScale : 0.3519,
+      scaleY: (isCatArcher || isCatArtillery || isCatIceMage || isCatElectro || isCatSleepMage || isCatKamikaze) ? towerScale : 0.3519,
       duration: 240, ease: 'Back.easeOut' });
     const tower = {
       x: pad.x, y: pad.y - 18, cfg: { ...cfg }, baseCfg: { ...cfg }, sprite,
-      lastShotTime: 0, isCatArcher, isCatArtillery, isCatIceMage, isCatElectro, isCatSleepMage, directionIndex: 0, attackState: 'idle',
+      lastShotTime: 0, isCatArcher, isCatArtillery, isCatIceMage, isCatElectro, isCatSleepMage, isCatKamikaze, directionIndex: 0, attackState: 'idle',
       attackTimer: null, target: null, targetMode: 'first', level: 1, pad,
       shotSound: isCatArcher && this.cache.audio.exists('cat_archer_shot')
         ? this.sound.add('cat_archer_shot') : null
@@ -629,6 +642,7 @@ export default class GameScene extends Phaser.Scene {
         .setOrigin(0.5).setScale(0.68).setDepth(towerGroundY - 2).setAlpha(0.72);
       this.gameLayer.add(aura); aura.play('cat_sleep_mage_sleep_ring_pulse'); tower.sleepAura = aura;
     }
+    if (isCatKamikaze) sprite.play('cat_kamikaze_idle_S');
     this.towers.push(tower);
     this.selectedTowerKey = null;
     this.updateHud();
@@ -720,7 +734,8 @@ export default class GameScene extends Phaser.Scene {
       `Интервал атаки: ${(cfg.fireRate / 1000).toFixed(2)} сек.`,
       ...(tower.isCatElectro ? [`Целей за раз: ${cfg.chainTargets}`] : []),
       ...(tower.isCatSleepMage ? [`Аура: ${cfg.auraRadius} · сон: ${(cfg.sleepDuration / 1000).toFixed(1)} сек.`] : []),
-      `Скорость снаряда: ${cfg.projectileSpeed}`
+      ...(tower.isCatKamikaze ? [`Взрыв: ${cfg.blastRadius} · урон по области`] : []),
+      ...(tower.isCatKamikaze ? [] : [`Скорость снаряда: ${cfg.projectileSpeed}`])
     ].join('\n'));
     targetButton.setText(tower.targetMode === 'first'
       ? 'Первая цель · ближе к выходу'
@@ -752,6 +767,7 @@ export default class GameScene extends Phaser.Scene {
     tower.cfg.projectileSpeed = Math.round(tower.baseCfg.projectileSpeed * (1 + 0.12 * (tower.level - 1)));
     if (tower.isCatElectro) tower.cfg.chainTargets = tower.level;
     if (tower.isCatSleepMage && tower.sleepAura) tower.sleepAura.setScale(0.68 + 0.04 * (tower.level - 1));
+    if (tower.isCatKamikaze) tower.cfg.blastRadius = Math.round(tower.baseCfg.blastRadius * (1 + 0.08 * (tower.level - 1)));
     this.updateHud();
     this.refreshTowerSettings();
     this.tweens.add({ targets: tower.sprite, scaleX: tower.sprite.scaleX * 1.1,
@@ -1100,6 +1116,79 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
+
+  updateCatKamikaze(tower, target, time) {
+    if (!tower.sprite.active) return;
+    if (target && tower.attackState === 'idle') {
+      tower.target = target;
+      const nextDirection = catKamikazeDirectionIndex(target.x - tower.x, (target.y - 15) - tower.y);
+      if (nextDirection !== tower.directionIndex) {
+        tower.directionIndex = nextDirection;
+        this.playCatKamikazeAnimation(tower, 'idle', tower.directionIndex);
+      }
+      if (time - tower.lastShotTime >= tower.cfg.fireRate) this.startCatKamikazeAttack(tower);
+    } else if (tower.attackState === 'idle') {
+      tower.target = null;
+      this.playCatKamikazeAnimation(tower, 'idle', tower.directionIndex);
+    }
+  }
+
+  playCatKamikazeAnimation(tower, state, directionIndex) {
+    const direction = CAT_KAMIKAZE_DIRECTIONS[directionIndex] || 'S';
+    const key = `cat_kamikaze_${state}_${direction}`;
+    if (!this.anims.exists(key)) return;
+    if (tower.sprite.anims.currentAnim?.key !== key) tower.sprite.play(key);
+  }
+
+  startCatKamikazeAttack(tower) {
+    if (!tower.sprite.active || !tower.target?.active || tower.target.isDead || tower.attackState !== 'idle') return;
+    tower.lastShotTime = this.time.now;
+    tower.attackTarget = tower.target;
+    tower.attackState = 'charge';
+    this.playCatKamikazeAnimation(tower, 'charge', tower.directionIndex);
+    tower.attackTimer?.remove(false);
+    tower.attackTimer = this.time.delayedCall(8 / 12 * 1000, () => {
+      if (!tower.sprite.active || tower.attackState !== 'charge') return;
+      tower.attackState = 'hold';
+      this.playCatKamikazeAnimation(tower, 'hold', tower.directionIndex);
+      tower.attackTimer = this.time.delayedCall(260, () => {
+        if (!tower.sprite.active || tower.attackState !== 'hold') return;
+        tower.attackState = 'fire';
+        this.playCatKamikazeAnimation(tower, 'fire', tower.directionIndex);
+        this.detonateCatKamikaze(tower);
+        tower.attackTimer = this.time.delayedCall(8 / 14 * 1000, () => {
+          if (!tower.sprite.active) return;
+          tower.attackState = 'idle';
+          tower.attackTarget = null;
+          this.playCatKamikazeAnimation(tower, 'idle', tower.directionIndex);
+        });
+      });
+    });
+  }
+
+  detonateCatKamikaze(tower) {
+    const x = tower.x;
+    const y = tower.y;
+    const radius = tower.cfg.blastRadius;
+    const ring = this.add.sprite(x, y + 2, 'cat_kamikaze_blast_ring', 0)
+      .setOrigin(0.5).setScale(radius / 128).setDepth(y + 1);
+    this.gameLayer.add(ring);
+    ring.play('cat_kamikaze_blast_ring_wave');
+    ring.once('animationcomplete', () => ring.destroy());
+
+    const explosion = this.add.sprite(x, y - 24, 'cat_kamikaze_explosion', 0)
+      .setOrigin(0.5).setScale(1.15).setDepth(y + 150);
+    this.gameLayer.add(explosion);
+    explosion.play('cat_kamikaze_explosion_boom');
+    explosion.once('animationcomplete', () => explosion.destroy());
+
+    for (const enemy of [...this.enemies]) {
+      if (!enemy.active || enemy.isDead || enemy.isInvisible) continue;
+      if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y - 15) <= radius) {
+        this.damageEnemy(enemy, { ...tower.cfg, slowFactor: 1, slowDuration: 0 });
+      }
+    }
+  }
 
   updateCatSleepMage(tower, target, time) {
     if (!tower.sprite.active) return;

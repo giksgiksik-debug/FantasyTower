@@ -5,6 +5,7 @@ import { createCatArtilleryAnimations, loadCatArtilleryAssets } from '../systems
 import { createCatIceMageAnimations, loadCatIceMageAssets, CAT_ICE_MAGE_REQUIRED_TEXTURES } from '../systems/CatIceMage.js';
 import { createCatElectroAnims, loadCatElectroAssets, CAT_ELECTRO_REQUIRED_TEXTURES } from '../systems/CatElectro.js';
 import { createCatSleepMageAnims, loadCatSleepMageAssets, CAT_SLEEP_MAGE_REQUIRED_TEXTURES } from '../systems/CatSleepMage.js';
+import { createCatKamikazeAnims, loadCatKamikazeAssets, CAT_KAMIKAZE_REQUIRED_TEXTURES } from '../systems/CatKamikaze.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() { super('BootScene'); }
@@ -15,6 +16,8 @@ export default class BootScene extends Phaser.Scene {
         console.error('[Rat enemy] Failed to load sprite sheet:', file.key, file.src);
       } else if (String(file.key).startsWith('cat_ice_mage_')) {
         console.error('[Cat Ice Mage] Failed to load asset:', file.key, file.src);
+      } else if (String(file.key).startsWith('cat_kamikaze_')) {
+        console.error('[Cat Kamikaze] Failed to load asset:', file.key, file.src);
       } else if (String(file.key).startsWith('cat_electro_')) {
         console.error('[Cat Electro] Failed to load asset:', file.key, file.src);
       } else if (file.key === 'cat_archer_shot') {
@@ -32,6 +35,7 @@ export default class BootScene extends Phaser.Scene {
     loadCatIceMageAssets(this);
     loadCatElectroAssets(this);
     loadCatSleepMageAssets(this);
+    loadCatKamikazeAssets(this);
     const base = '/assets/rat/rat_sprites/';
     for (const prefix of ['rat_warrior', 'rat_chief', 'rat_scout', 'rat_shaman', 'rat_tank', 'rat_kamikaze', 'rat_king']) {
       for (const name of ['idle', 'walk', 'attack', 'hurt', 'death']) {
@@ -67,6 +71,12 @@ export default class BootScene extends Phaser.Scene {
     } else {
       console.warn('[Cat Ice Mage] Disabled; missing textures:', missingIceMage);
     }
+    const missingKamikaze = CAT_KAMIKAZE_REQUIRED_TEXTURES.filter((key) => !this.textures.exists(key));
+    this.registry.set('catKamikazeAvailable', missingKamikaze.length === 0);
+    if (missingKamikaze.length === 0) {
+      try { createCatKamikazeAnims(this); console.info('[Cat Kamikaze] Assets and animations ready.'); }
+      catch (error) { this.registry.set('catKamikazeAvailable', false); console.error('[Cat Kamikaze] Optional animations disabled:', error); }
+    } else console.warn('[Cat Kamikaze] Disabled; missing textures:', missingKamikaze);
     const missingSleepMage = CAT_SLEEP_MAGE_REQUIRED_TEXTURES.filter((key) => !this.textures.exists(key));
     this.registry.set('catSleepMageAvailable', missingSleepMage.length === 0);
     if (missingSleepMage.length === 0) {

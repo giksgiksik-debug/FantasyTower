@@ -27,4 +27,10 @@ export const TOWER_TYPES = {
     sleepDuration: 2000, auraRadius: 88, auraDamage: 3, auraSlowFactor: 0.82,
     auraSlowDuration: 1100, auraTickRate: 1000
   },
+  kamikaze: {
+    id: 'kamikaze', name: 'Кот-камикадзе', frame: null, cost: 220, range: 150,
+    fireRate: 3200, damage: 48, projectileSpeed: 0, projectileColor: 0xff7447,
+    vfxFrame: null, splashRadius: 0, slowFactor: 1, slowDuration: 0,
+    blastRadius: 145
+  },
 };
