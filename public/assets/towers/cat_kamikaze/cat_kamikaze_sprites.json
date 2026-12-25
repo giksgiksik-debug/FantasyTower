@@ -1,0 +1,188 @@
+{
+  "asset": "cat_kamikaze",
+  "model": "cat kamikaze Rambo demolition tower (rigged & animated: T-detonator AoE explosion + shockwave ring)",
+  "frame": {
+    "width": 224,
+    "height": 224
+  },
+  "anchor_px": [
+    109,
+    174
+  ],
+  "phaser_origin": {
+    "x": 0.4866,
+    "y": 0.7768
+  },
+  "camera": {
+    "projection": "orthographic",
+    "azimuth_deg": 45.0,
+    "elevation_deg": 30.0,
+    "tile_ratio": "2:1 (e.g. 64x32 tiles)"
+  },
+  "pixels_per_world_unit": 200.0,
+  "tower_height_world_units": 0.8508,
+  "pixel_bounds_all_frames": [
+    30.5,
+    8.5,
+    198.1,
+    218.0
+  ],
+  "directions_row_order": [
+    "S",
+    "SSW",
+    "SW",
+    "WSW",
+    "W",
+    "WNW",
+    "NW",
+    "NNW",
+    "N",
+    "NNE",
+    "NE",
+    "ENE",
+    "E",
+    "ESE",
+    "SE",
+    "SSE"
+  ],
+  "animations": {
+    "idle": {
+      "file": "cat_kamikaze_idle.png",
+      "frames": 8,
+      "fps": 6,
+      "loop": true,
+      "sheet_size_px": [
+        1792,
+        3584
+      ],
+      "columns": 8,
+      "rows": 16
+    },
+    "charge": {
+      "file": "cat_kamikaze_charge.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": false,
+      "sheet_size_px": [
+        1792,
+        3584
+      ],
+      "columns": 8,
+      "rows": 16
+    },
+    "hold": {
+      "file": "cat_kamikaze_hold.png",
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "sheet_size_px": [
+        896,
+        3584
+      ],
+      "columns": 4,
+      "rows": 16
+    },
+    "fire": {
+      "file": "cat_kamikaze_fire.png",
+      "frames": 8,
+      "fps": 14,
+      "loop": false,
+      "sheet_size_px": [
+        1792,
+        3584
+      ],
+      "columns": 8,
+      "rows": 16
+    }
+  },
+  "state_machine": "idle -> charge (pull T-detonator up) -> hold (loop) -> fire (slam T-detonator down) -> idle. fire frame 0 triggers AoE explosion (cat_kamikaze_explosion) and 2:1 ground shockwave ring (cat_kamikaze_blast_ring) around tower.",
+  "detonator_fx_px": {
+    "0": [
+      111.6,
+      69.8
+    ],
+    "1": [
+      104.8,
+      69.7
+    ],
+    "2": [
+      98.7,
+      68.2
+    ],
+    "3": [
+      94.1,
+      65.7
+    ],
+    "4": [
+      91.9,
+      62.5
+    ],
+    "5": [
+      92.2,
+      59.2
+    ],
+    "6": [
+      95.1,
+      56.1
+    ],
+    "7": [
+      100.1,
+      53.8
+    ],
+    "8": [
+      106.4,
+      52.7
+    ],
+    "9": [
+      113.2,
+      52.8
+    ],
+    "10": [
+      119.3,
+      54.3
+    ],
+    "11": [
+      123.9,
+      56.8
+    ],
+    "12": [
+      126.1,
+      60.0
+    ],
+    "13": [
+      125.8,
+      63.3
+    ],
+    "14": [
+      122.9,
+      66.4
+    ],
+    "15": [
+      117.9,
+      68.7
+    ]
+  },
+  "explosion_sprite": {
+    "file": "cat_kamikaze_explosion.png",
+    "frame": 160,
+    "frames": 8,
+    "fps": 16,
+    "loop": false,
+    "origin": [
+      0.5,
+      0.5
+    ]
+  },
+  "blast_ring_sprite": {
+    "file": "cat_kamikaze_blast_ring.png",
+    "frame_width": 256,
+    "frame_height": 128,
+    "frames": 8,
+    "fps": 14,
+    "loop": false,
+    "origin": [
+      0.5,
+      0.5
+    ]
+  }
+}
