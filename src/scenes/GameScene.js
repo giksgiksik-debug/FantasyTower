@@ -94,8 +94,9 @@ export default class GameScene extends Phaser.Scene {
     this.assetGalleryMode = params.get('assets') === '1';
     this.mapEditorMode = params.get('editor') === '1';
     this.mapConfig = loadMapConfig();
-    this.iceMageAvailable = this.registry.get('catIceMageAvailable') === true &&
-      CAT_ICE_MAGE_REQUIRED_TEXTURES.every((key) => this.textures.exists(key));
+    // The Ice Mage assets are present in the repository; determine availability
+    // from the loaded textures rather than a stale optional registry flag.
+    this.iceMageAvailable = CAT_ICE_MAGE_REQUIRED_TEXTURES.every((key) => this.textures.exists(key));
     this.electroAvailable = this.registry.get('catElectroAvailable') === true &&
       CAT_ELECTRO_REQUIRED_TEXTURES.every((key) => this.textures.exists(key));
     this.sleepMageAvailable = this.registry.get('catSleepMageAvailable') === true &&
@@ -1158,15 +1159,16 @@ export default class GameScene extends Phaser.Scene {
         this.detonateCatKamikaze(tower);
         tower.attackTimer = this.time.delayedCall(8 / 14 * 1000, () => {
           if (!tower.sprite.active) return;
-          tower.attackState = 'idle';
-          tower.attackTarget = null;
-          this.playCatKamikazeAnimation(tower, 'idle', tower.directionIndex);
+          this.consumeCatKamikaze(tower);
         });
       });
     });
   }
 
   detonateCatKamikaze(tower) {
+    if (tower.hasDetonated) return;
+    tower.hasDetonated = true;
+    tower.attackState = 'detonated';
     const x = tower.x;
     const y = tower.y;
     const radius = tower.cfg.blastRadius;
@@ -1188,6 +1190,23 @@ export default class GameScene extends Phaser.Scene {
         this.damageEnemy(enemy, { ...tower.cfg, slowFactor: 1, slowDuration: 0 });
       }
     }
+  }
+
+  consumeCatKamikaze(tower) {
+    if (!tower || tower.consumed) return;
+    tower.consumed = true;
+    tower.attackTimer?.remove(false);
+    tower.attackTimer = null;
+    if (this.selectedTower === tower) this.closeTowerSettings();
+    this.towers = this.towers.filter((item) => item !== tower);
+    if (tower.pad) {
+      tower.pad.occupied = false;
+      tower.pad.marker?.setTexture('tower-pad-inactive');
+      tower.pad.glow?.setVisible(false);
+      tower.pad.ring?.setVisible(false);
+    }
+    tower.sprite?.destroy();
+    this.updateHud();
   }
 
   updateCatSleepMage(tower, target, time) {
