@@ -16,21 +16,22 @@ import WaveManager from '../systems/WaveManager.js';
 import WAVE_CONFIG from '../data/waves.json';
 
 const DESIGN_WIDTH = 1280;
-const DESIGN_HEIGHT = 1024;
 const MAP_HEIGHT = 720;
-const MAP_TOP = 64;
+const MAP_TOP = 56;
+const BOTTOM_DOCK_HEIGHT = 122;
+const DESIGN_HEIGHT = MAP_TOP + MAP_HEIGHT + BOTTOM_DOCK_HEIGHT;
 const MAX_MANA = 250;
 // Rat spritesheets were downscaled from 192x192 to 128x128 frames.
 const RAT_FRAME_SCALE = 192 / 128;
 const GEM_TYPES = ['gem_purple', 'gem_yellow', 'gem_green', 'gem_blue', 'gem_red'];
 const ENEMY_CONFIGS = Object.freeze({
-  rat_warrior: { tier: 1, animated: true, animationPrefix: 'rat_warrior', scale: 0.415625, hp: 45, reward: 10, manaReward: 3, duration: 23000, stepSpeed: 1, hop: 0, tilt: 0 },
-  rat_chief:   { tier: 2, animated: true, animationPrefix: 'rat_chief', scale: 0.3675, hp: 70, reward: 15, manaReward: 4, duration: 20000, stepSpeed: 13, hop: 4, tilt: 6 },
-  rat_scout:   { tier: 3, animated: true, animationPrefix: 'rat_scout', scale: 0.415625, hp: 28, reward: 6, manaReward: 2, duration: 16000, stepSpeed: 16, hop: 4, tilt: 5 },
-  rat_shaman:  { tier: 4, animated: true, animationPrefix: 'rat_shaman', scale: 0.415625, hp: 105, reward: 22, manaReward: 6, duration: 24000, stepSpeed: 10, hop: 2, tilt: 3 },
-  rat_tank:      { tier: 5, animated: true, animationPrefix: 'rat_tank', scale: 0.58968, hp: 240, reward: 35, manaReward: 8, duration: 30000, stepSpeed: 6, hop: 1, tilt: 2 },
-  rat_kamikaze:  { tier: 6, animated: true, animationPrefix: 'rat_kamikaze', scale: 0.43, hp: 58, reward: 18, manaReward: 5, duration: 11500, stepSpeed: 20, hop: 3, tilt: 4, castleDamage: 3 },
-  rat_king:      { tier: 7, animated: true, animationPrefix: 'rat_king', scale: 0.68, hp: 1600, reward: 200, manaReward: 25, duration: 42000, stepSpeed: 4, hop: 0, tilt: 1, castleDamage: 3 }
+  rat_warrior: { tier: 1, animated: true, animationPrefix: 'rat_warrior', scale: 0.415625, hp: 68, reward: 8, manaReward: 2, duration: 19500, stepSpeed: 1, hop: 0, tilt: 0 },
+  rat_chief:   { tier: 2, animated: true, animationPrefix: 'rat_chief', scale: 0.3675, hp: 120, reward: 12, manaReward: 3, duration: 17500, stepSpeed: 13, hop: 4, tilt: 6 },
+  rat_scout:   { tier: 3, animated: true, animationPrefix: 'rat_scout', scale: 0.415625, hp: 42, reward: 5, manaReward: 2, duration: 13000, stepSpeed: 16, hop: 4, tilt: 5 },
+  rat_shaman:  { tier: 4, animated: true, animationPrefix: 'rat_shaman', scale: 0.415625, hp: 170, reward: 16, manaReward: 4, duration: 20500, stepSpeed: 10, hop: 2, tilt: 3 },
+  rat_tank:      { tier: 5, animated: true, animationPrefix: 'rat_tank', scale: 0.58968, hp: 440, reward: 26, manaReward: 6, duration: 25000, stepSpeed: 6, hop: 1, tilt: 2 },
+  rat_kamikaze:  { tier: 6, animated: true, animationPrefix: 'rat_kamikaze', scale: 0.43, hp: 95, reward: 14, manaReward: 3, duration: 9800, stepSpeed: 20, hop: 3, tilt: 4, castleDamage: 4 },
+  rat_king:      { tier: 7, animated: true, animationPrefix: 'rat_king', scale: 0.68, hp: 3600, reward: 150, manaReward: 20, duration: 36000, stepSpeed: 4, hop: 0, tilt: 1, castleDamage: 5 }
 });
 const TOWER_CARD_ORDER = ['archer', 'artillery', 'ice_mage', 'electro', 'sleep_mage', 'kamikaze'];
 const CARD_STYLES = Object.freeze({
@@ -39,7 +40,7 @@ const CARD_STYLES = Object.freeze({
   ice_mage: { accent: 0x69dfff, bgTint: 0x17384a, label: 'Ледяной маг', role: 'Сильное замедление' },
   electro: { accent: 0x79eaff, bgTint: 0x173b4a, label: 'Электрокот', role: 'Цепная молния' },
   sleep_mage: { accent: 0xc7a5ff, bgTint: 0x302344, label: 'Маг сна', role: 'Аура и усыпление' },
-  kamikaze: { accent: 0xff7447, bgTint: 0x42251e, label: 'Кот-камикадзе', role: 'Разовый взрыв' },
+  kamikaze: { accent: 0xff7447, bgTint: 0x42251e, label: 'Камикадзе', role: 'Разовый взрыв' },
 });
 const GEM_COLORS = Object.freeze({
   gem_purple: 0xc855ff, gem_yellow: 0xffd633, gem_green: 0x38e06b,
@@ -63,8 +64,8 @@ export default class GameScene extends Phaser.Scene {
     this.dragStart = null;
     this.isSwapping = false;
     this.isResolvingBoard = false;
-    this.gold = 250;
-    this.mana = 120;
+    this.gold = 200;
+    this.mana = 40;
     this.combo = 1;
     this.kills = 0;
     this.waveNumber = 1;
@@ -88,6 +89,8 @@ export default class GameScene extends Phaser.Scene {
     this.spellChargeText = null;
     this.killsText = null;
     this.muteButton = null;
+    this.endScreenUi = null;
+    this.endScreenMeta = null;
     this.castleHp = 20;
     this.maxCastleHp = 20;
     this.selectedTowerKey = null;
@@ -185,6 +188,9 @@ export default class GameScene extends Phaser.Scene {
       this.riverEffects = null;
       this.towerSettingsUi?.destroy(true);
       this.towerSettingsUi = null;
+      this.endScreenUi?.destroy(true);
+      this.endScreenUi = null;
+      this.endScreenMeta = null;
       this.selectedTower = null;
     });
   }
@@ -428,8 +434,8 @@ export default class GameScene extends Phaser.Scene {
     if (markerRatio !== null) {
       const mx = Math.round(x + width * Phaser.Math.Clamp(markerRatio, 0, 1));
       marker = this.add.graphics().setDepth(depth + 3);
-      marker.lineStyle(2, 0xfff0b8, 0.9);
-      marker.lineBetween(mx, y + 1, mx, y + height - 1);
+      marker.lineStyle(2, 0xfff0b8, 0.55);
+      marker.lineBetween(mx, y + 2, mx, y + height - 2);
       items.push(marker);
     }
 
@@ -447,7 +453,7 @@ export default class GameScene extends Phaser.Scene {
           const r = Math.min(innerH / 2, innerW / 2);
           fill.fillStyle(color, 1);
           fill.fillRoundedRect(x + pad, y + pad, innerW, innerH, r);
-          gloss.fillStyle(0xffffff, 0.22);
+          gloss.fillStyle(0xffffff, 0.11);
           gloss.fillRoundedRect(x + pad + 1, y + pad + 1, Math.max(0, innerW - 2), Math.max(1, Math.floor(innerH * 0.42)), Math.min(r, 4));
         }
       }
@@ -579,42 +585,42 @@ export default class GameScene extends Phaser.Scene {
       pill.strokeRoundedRect(x, y, w, h, 10);
       this.uiLayer.add(pill);
     };
-    const labelStyle = { fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold', color: '#bcd2f0' };
-    const valueStyle = { fontSize: '14px', fontFamily: 'Arial', fontStyle: 'bold', color: '#ffffff', stroke: '#050a14', strokeThickness: 2 };
+    const labelStyle = { fontSize: '11px', fontFamily: 'Arial', fontStyle: 'bold', color: '#bcd2f0' };
+    const valueStyle = { fontSize: '13px', fontFamily: 'Arial', fontStyle: 'bold', color: '#ffffff', stroke: '#050a14', strokeThickness: 2 };
 
     // 1. Castle HP gauge (sprite_35 = red heart, 163x146)
-    drawPill(16, 8, 272, 48, 0x3f8f63);
-    this.uiLayer.add(addSprite(this, 'sprite_35', 44, 32, { scale: 0.23, depth: 1805 }));
-    this.uiLayer.add(this.add.text(72, 11, 'ЗАМОК', labelStyle).setDepth(1805));
-    this.hpBar = this.createHudBar(72, 29, 200, 19, 0x37d67a, null, 1802);
+    drawPill(16, 5, 272, 46, 0x3f8f63);
+    this.uiLayer.add(addSprite(this, 'sprite_35', 44, 28, { scale: 0.22, depth: 1805 }));
+    this.uiLayer.add(this.add.text(72, 9, 'ЗАМОК', labelStyle).setDepth(1805));
+    this.hpBar = this.createHudBar(72, 25, 200, 19, 0x37d67a, null, 1802);
     this.uiLayer.add(this.hpBar.items);
-    this.hpText = this.add.text(172, 38.5, '', valueStyle).setOrigin(0.5).setDepth(1806);
+    this.hpText = this.add.text(172, 34.5, '', valueStyle).setOrigin(0.5).setDepth(1806);
     this.uiLayer.add(this.hpText);
 
     // 2. Mana gauge with 50-mana Lightning threshold marker (sprite_34 = blue crystal, 149x202)
-    drawPill(300, 8, 272, 48, 0x2f7ec7);
-    this.uiLayer.add(addSprite(this, 'sprite_34', 328, 32, { scale: 0.19, depth: 1805 }));
-    this.uiLayer.add(this.add.text(356, 11, 'МАНА · ⚡50', { ...labelStyle, color: '#9de2ff' }).setDepth(1805));
-    this.manaBar = this.createHudBar(356, 29, 200, 19, 0x2fb7ff, 50 / MAX_MANA, 1802);
+    drawPill(300, 5, 272, 46, 0x2f7ec7);
+    this.uiLayer.add(addSprite(this, 'sprite_34', 328, 28, { scale: 0.18, depth: 1805 }));
+    this.uiLayer.add(this.add.text(356, 9, 'МАНА · ⚡50', { ...labelStyle, color: '#9de2ff' }).setDepth(1805));
+    this.manaBar = this.createHudBar(356, 25, 200, 19, 0x2fb7ff, 50 / MAX_MANA, 1802);
     this.uiLayer.add(this.manaBar.items);
-    this.manaText = this.add.text(456, 38.5, '', valueStyle).setOrigin(0.5).setDepth(1806);
+    this.manaText = this.add.text(456, 34.5, '', valueStyle).setOrigin(0.5).setDepth(1806);
     this.uiLayer.add(this.manaText);
 
     // 3. Campaign Wave progress gauge (sprite_39 = gold star, 161x154)
-    drawPill(584, 8, 268, 48, 0xb88f3d);
-    this.uiLayer.add(addSprite(this, 'sprite_39', 612, 32, { scale: 0.23, depth: 1805 }));
-    this.uiLayer.add(this.add.text(640, 11, 'ПРОГРЕСС КАМПАНИИ', { ...labelStyle, color: '#f8df9c' }).setDepth(1805));
-    this.topWaveBar = this.createHudBar(640, 29, 196, 19, 0xf2b942, null, 1802);
+    drawPill(584, 5, 268, 46, 0xb88f3d);
+    this.uiLayer.add(addSprite(this, 'sprite_39', 612, 28, { scale: 0.22, depth: 1805 }));
+    this.uiLayer.add(this.add.text(640, 9, 'ПРОГРЕСС КАМПАНИИ', { ...labelStyle, color: '#f8df9c' }).setDepth(1805));
+    this.topWaveBar = this.createHudBar(640, 25, 196, 19, 0xf2b942, null, 1802);
     this.uiLayer.add(this.topWaveBar.items);
-    this.topWaveText = this.add.text(738, 38.5, '', valueStyle).setOrigin(0.5).setDepth(1806);
+    this.topWaveText = this.add.text(738, 34.5, '', valueStyle).setOrigin(0.5).setDepth(1806);
     this.uiLayer.add(this.topWaveText);
 
     // 4. Gold counter pill (sprite_33 = gold coin, 143x152)
-    drawPill(864, 8, 170, 48, 0xd4a442, 0x1d180e);
-    this.uiLayer.add(addSprite(this, 'sprite_33', 894, 32, { scale: 0.24, depth: 1805 }));
-    this.uiLayer.add(this.add.text(922, 11, 'ЗОЛОТО', { ...labelStyle, color: '#f0cf78' }).setDepth(1805));
-    this.goldText = this.add.text(922, 26, '', {
-      fontSize: '22px', fontFamily: 'Arial', fontStyle: 'bold',
+    drawPill(864, 5, 170, 46, 0xd4a442, 0x1d180e);
+    this.uiLayer.add(addSprite(this, 'sprite_33', 894, 28, { scale: 0.23, depth: 1805 }));
+    this.uiLayer.add(this.add.text(922, 9, 'ЗОЛОТО', { ...labelStyle, color: '#f0cf78' }).setDepth(1805));
+    this.goldText = this.add.text(922, 22, '', {
+      fontSize: '21px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#ffe073', stroke: '#291a04', strokeThickness: 2
     }).setDepth(1806);
     this.uiLayer.add(this.goldText);
@@ -623,19 +629,19 @@ export default class GameScene extends Phaser.Scene {
     const makeTopIconBtn = (x, child, onClick) => {
       const btnBg = this.add.graphics().setDepth(1801);
       btnBg.fillStyle(0x16243b, 0.96);
-      btnBg.fillRoundedRect(x - 23, 10, 46, 44, 10);
+      btnBg.fillRoundedRect(x - 22, 7, 44, 42, 10);
       btnBg.lineStyle(1.5, 0xa88240, 0.9);
-      btnBg.strokeRoundedRect(x - 23, 10, 46, 44, 10);
-      const hit = this.add.zone(x, 32, 46, 44).setDepth(1808).setInteractive({ useHandCursor: true });
+      btnBg.strokeRoundedRect(x - 22, 7, 44, 42, 10);
+      const hit = this.add.zone(x, 28, 44, 42).setDepth(1808).setInteractive({ useHandCursor: true });
       hit.on('pointerdown', onClick);
       this.uiLayer.add([btnBg, child, hit]);
       return child;
     };
 
-    const pauseButton = addSprite(this, 'sprite_29', 1073, 32, { scale: 0.24, depth: 1805 });
+    const pauseButton = addSprite(this, 'sprite_29', 1073, 28, { scale: 0.23, depth: 1805 });
     makeTopIconBtn(1073, pauseButton, () => this.togglePause(pauseButton));
 
-    const muteButton = this.add.graphics().setPosition(1129, 32).setDepth(1805);
+    const muteButton = this.add.graphics().setPosition(1129, 28).setDepth(1805);
     this.drawMuteIcon(muteButton, this.sound.mute);
     this.muteButton = muteButton;
     makeTopIconBtn(1129, muteButton, () => {
@@ -643,7 +649,7 @@ export default class GameScene extends Phaser.Scene {
       this.drawMuteIcon(muteButton, this.sound.mute);
     });
 
-    const fsIcon = this.add.graphics().setPosition(1185, 32).setDepth(1805);
+    const fsIcon = this.add.graphics().setPosition(1185, 28).setDepth(1805);
     const syncFsIcon = () => {
       if (!fsIcon?.active) return;
       this.drawFullscreenIcon(fsIcon, Boolean(document.fullscreenElement || document.webkitFullscreenElement));
@@ -654,8 +660,8 @@ export default class GameScene extends Phaser.Scene {
     document.addEventListener('webkitfullscreenchange', syncFsIcon);
     makeTopIconBtn(1185, fsIcon, () => this.toggleFullscreen(fsIcon));
 
-    const restartIcon = this.add.text(1241, 31, '↻', {
-      fontSize: '26px', fontFamily: 'Arial', fontStyle: 'bold',
+    const restartIcon = this.add.text(1241, 27, '↻', {
+      fontSize: '25px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#ffe6a3', stroke: '#0b1220', strokeThickness: 2
     }).setOrigin(0.5).setDepth(1805);
     makeTopIconBtn(1241, restartIcon, () => this.scene.restart());
@@ -705,6 +711,7 @@ export default class GameScene extends Phaser.Scene {
     const isFinalCleared = status === 'ПОСЛЕДНЯЯ АТАКА ОТБИТА';
     this.topWaveBar?.setValue(campaignRatio, status === 'ПОБЕДА!' || isFinalCleared ? 0x37d67a : 0xf2b942);
     this.topWaveText?.setText(`ВОЛНА ${this.waveNumber}/${this.maxWaves}`);
+    this.waveGoalTitle?.setText(`ВОЛНА ${this.waveNumber}/${this.maxWaves}`);
 
     const waveRatio = this.waveTotal > 0 ? this.waveCleared / this.waveTotal : 0;
     const waveBarColor = status === 'ПЕРЕДЫШКА' || status === 'ПОБЕДА!' || isFinalCleared ? 0x37d67a : 0xff9b3d;
@@ -800,9 +807,8 @@ export default class GameScene extends Phaser.Scene {
     dock.lineBetween(0, top + 2, DESIGN_WIDTH, top + 2);
     this.uiLayer.add(dock);
 
-    // Left panel: ornate 3x2 tower cards dock
-    this.uiLayer.add(this.drawOrnamentPanel(18, top + 14, 802, 212, 14, 1498));
-    this.uiLayer.add(this.createHeaderSectionTitle(419, top + 34, 'БАШНИ ОБОРОНЫ', 180, 1506));
+    // Left panel: sleek single-row 6-card tower dock
+    this.uiLayer.add(this.drawOrnamentPanel(14, top + 8, 844, 106, 12, 1498));
 
     const availableKeys = TOWER_CARD_ORDER
       .filter((key) => key !== 'archer' || this.archerAvailable)
@@ -815,130 +821,110 @@ export default class GameScene extends Phaser.Scene {
     availableKeys.forEach((key, index) => {
       const cfg = TOWER_TYPES[key];
       const style = CARD_STYLES[key];
-      const col = index % 3;
-      const row = Math.floor(index / 3);
-      const x = 161 + col * 258;
-      const y = top + 93 + row * 84;
+      const cardW = 131;
+      const cardH = 90;
+      const x = 24 + cardW / 2 + index * (cardW + 7);
+      const y = top + 61;
       const container = this.add.container(x, y).setDepth(1502);
 
-      const cardW = 244;
-      const cardH = 74;
       const card = this.add.graphics();
       card.fillStyle(style.bgTint, 0.98);
-      card.fillRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 10);
-      card.fillStyle(0x09111f, 0.35);
-      card.fillRoundedRect(-cardW / 2, 0, cardW, cardH / 2, { tl: 0, tr: 0, bl: 10, br: 10 });
-      card.lineStyle(1.75, style.accent, 0.88);
-      card.strokeRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 10);
-      // Left accent stripe
-      card.fillStyle(style.accent, 0.9);
-      card.fillRoundedRect(-cardW / 2 + 3, -cardH / 2 + 8, 4, cardH - 16, 2);
+      card.fillRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 9);
+      card.fillStyle(0x09111f, 0.36);
+      card.fillRoundedRect(-cardW / 2, 4, cardW, cardH / 2 - 4, { tl: 0, tr: 0, bl: 9, br: 9 });
+      card.lineStyle(1.5, style.accent, 0.9);
+      card.strokeRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 9);
+      // Top accent stripe
+      card.fillStyle(style.accent, 0.92);
+      card.fillRoundedRect(-cardW / 2 + 12, -cardH / 2 + 2.5, cardW - 24, 3, 1.5);
 
       // Portrait medallion
       const medallion = this.add.graphics();
-      medallion.fillStyle(0x0a1322, 0.95);
-      medallion.fillRoundedRect(-cardW / 2 + 13, -27, 54, 54, 10);
-      medallion.lineStyle(1.5, style.accent, 0.7);
-      medallion.strokeRoundedRect(-cardW / 2 + 13, -27, 54, 54, 10);
+      medallion.fillStyle(0x0a1322, 0.96);
+      medallion.fillRoundedRect(-23, -37, 46, 46, 8);
+      medallion.lineStyle(1.25, style.accent, 0.72);
+      medallion.strokeRoundedRect(-23, -37, 46, 46, 8);
 
       const iconKey = {
         artillery: 'cat_artillery_idle', ice_mage: 'cat_ice_mage_idle',
         electro: 'cat_electro_idle', sleep_mage: 'cat_sleep_mage_idle',
         kamikaze: 'cat_kamikaze_idle', archer: 'cat_tower_idle'
       }[key];
-      const icon = this.add.sprite(-cardW / 2 + 40, 14, iconKey, 0)
+      const icon = this.add.sprite(0, -1, iconKey, 0)
         .setOrigin(0.4866, 0.7768)
-        .setScale(0.205 * CAT_TOWER_DISPLAY_MULTIPLIER);
+        .setScale(0.175 * CAT_TOWER_DISPLAY_MULTIPLIER);
 
-      const name = this.add.text(-cardW / 2 + 76, -16, style.label, {
-        fontSize: '15px', fontFamily: 'Arial', fontStyle: 'bold',
+      const name = this.add.text(0, 16, style.label, {
+        fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
         color: '#ffffff', stroke: '#070b14', strokeThickness: 2
-      }).setOrigin(0, 0.5);
-
-      const role = this.add.text(-cardW / 2 + 76, 3, style.role, {
-        fontSize: '12px', fontFamily: 'Arial', color: '#c4d5ec'
-      }).setOrigin(0, 0.5);
+      }).setOrigin(0.5);
 
       const pricePlate = this.add.graphics();
       pricePlate.fillStyle(0x070c17, 0.98);
-      pricePlate.fillRoundedRect(cardW / 2 - 76, 8, 66, 23, 6);
+      pricePlate.fillRoundedRect(-34, 24, 68, 18, 5);
       pricePlate.lineStyle(1, 0xc89d42, 0.75);
-      pricePlate.strokeRoundedRect(cardW / 2 - 76, 8, 66, 23, 6);
-      const coin = addSprite(this, 'sprite_33', cardW / 2 - 61, 19.5, { scale: 0.115 });
-      const price = this.add.text(cardW / 2 - 28, 19.5, String(cfg.cost), {
-        fontSize: '13px', fontFamily: 'Arial', fontStyle: 'bold',
+      pricePlate.strokeRoundedRect(-34, 24, 68, 18, 5);
+      const coin = addSprite(this, 'sprite_33', -19, 33, { scale: 0.095 });
+      const price = this.add.text(9, 33, String(cfg.cost), {
+        fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
         color: '#ffe073', stroke: '#000000', strokeThickness: 2
       }).setOrigin(0.5);
 
       const outline = this.add.graphics().setVisible(false);
       outline.lineStyle(3, 0x7dff9b, 1);
-      outline.strokeRoundedRect(-cardW / 2 - 3, -cardH / 2 - 3, cardW + 6, cardH + 6, 12);
+      outline.strokeRoundedRect(-cardW / 2 - 2, -cardH / 2 - 2, cardW + 4, cardH + 4, 11);
 
-      container.add([card, medallion, icon, name, role, pricePlate, coin, price, outline]);
+      container.add([card, medallion, icon, name, pricePlate, coin, price, outline]);
       container.setSize(cardW, cardH).setInteractive({ useHandCursor: true });
       container.on('pointerdown', () => this.selectTowerCard(key));
       this.uiLayer.add(container);
       this.towerCards[key] = { container, baseY: y, frame: card, icon, priceText: price, selectOutline: outline, cfg };
     });
 
-    // Right panel: Command Center (wave progress, spell charge, kills, Lightning button)
-    this.uiLayer.add(this.drawOrnamentPanel(836, top + 14, 426, 212, 14, 1498));
-    this.uiLayer.add(this.createHeaderSectionTitle(1049, top + 34, 'КОМАНДНЫЙ ЦЕНТР', 0, 1506));
+    // Right panel: compact Command Center (wave progress, spell charge, kills, Lightning button)
+    this.uiLayer.add(this.drawOrnamentPanel(870, top + 8, 396, 106, 12, 1498));
 
-    // Wave status sub-card
-    const waveCard = this.add.graphics().setDepth(1500);
-    waveCard.fillStyle(0x0b1526, 0.85);
-    waveCard.fillRoundedRect(854, top + 52, 390, 56, 10);
-    waveCard.lineStyle(1, 0x456085, 0.75);
-    waveCard.strokeRoundedRect(854, top + 52, 390, 56, 10);
-    this.uiLayer.add(waveCard);
-    this.uiLayer.add(addSprite(this, 'sprite_37', 882, top + 80, { scale: 0.24, depth: 1503 }));
-    this.waveGoalTitle = this.add.text(910, top + 66, `ВОЛНА ${this.waveNumber}/${this.maxWaves} · АТАКА`, {
+    // Row 1: wave badge + progress bar
+    this.uiLayer.add(addSprite(this, 'sprite_37', 896, top + 27, { scale: 0.16, depth: 1503 }));
+    this.waveGoalTitle = this.add.text(914, top + 27, `ВОЛНА ${this.waveNumber}/${this.maxWaves}`, {
       fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#ffdf85', stroke: '#0c121e', strokeThickness: 2
     }).setOrigin(0, 0.5).setDepth(1503);
     this.uiLayer.add(this.waveGoalTitle);
-    this.waveProgressBar = this.createHudBar(910, top + 82, 318, 18, 0xff9b3d, null, 1502);
+    this.waveProgressBar = this.createHudBar(1004, top + 18, 248, 18, 0xff9b3d, null, 1502);
     this.uiLayer.add(this.waveProgressBar.items);
-    this.waveProgressText = this.add.text(1069, top + 91, 'Подготовка...', {
-      fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
+    this.waveProgressText = this.add.text(1128, top + 27, 'Подготовка...', {
+      fontSize: '11px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#ffffff', stroke: '#050a14', strokeThickness: 2
     }).setOrigin(0.5).setDepth(1506);
     this.uiLayer.add(this.waveProgressText);
 
-    // Mana/spell charge & kills row
-    const statsCard = this.add.graphics().setDepth(1500);
-    statsCard.fillStyle(0x0b1526, 0.85);
-    statsCard.fillRoundedRect(854, top + 116, 390, 40, 10);
-    statsCard.lineStyle(1, 0x456085, 0.75);
-    statsCard.strokeRoundedRect(854, top + 116, 390, 40, 10);
-    this.uiLayer.add(statsCard);
-
-    this.manaGainText = this.add.text(868, top + 136, `Мана: ${this.mana}/${MAX_MANA}`, {
-      fontSize: '13px', fontFamily: 'Arial', fontStyle: 'bold',
+    // Row 2: mana, spell charge, kills
+    this.manaGainText = this.add.text(884, top + 55, `Мана: ${this.mana}/${MAX_MANA}`, {
+      fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#9ce6ff', stroke: '#070b14', strokeThickness: 2
     }).setOrigin(0, 0.5).setDepth(1503);
     this.uiLayer.add(this.manaGainText);
-    this.spellChargeBar = this.createHudBar(984, top + 126, 124, 20, 0xffd24d, null, 1502);
+    this.spellChargeBar = this.createHudBar(988, top + 46, 116, 18, 0xffd24d, null, 1502);
     this.uiLayer.add(this.spellChargeBar.items);
-    this.spellChargeText = this.add.text(1046, top + 136, '⚡ ГОТОВО', {
-      fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
+    this.spellChargeText = this.add.text(1046, top + 55, '⚡ ГОТОВО', {
+      fontSize: '11px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#241602', stroke: '#fff2b0', strokeThickness: 1
     }).setOrigin(0.5).setDepth(1506);
     this.uiLayer.add(this.spellChargeText);
-    this.killsText = this.add.text(1232, top + 136, 'Повержено: 0', {
-      fontSize: '13px', fontFamily: 'Arial', fontStyle: 'bold',
+    this.killsText = this.add.text(1252, top + 55, 'Повержено: 0', {
+      fontSize: '12px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#f7dfa4', stroke: '#070b14', strokeThickness: 2
     }).setOrigin(1, 0.5).setDepth(1503);
     this.uiLayer.add(this.killsText);
 
-    // Ornate Lightning spell button
+    // Row 3: Ornate Lightning spell button
     this.spellBtnGlow = this.add.graphics().setDepth(1502);
-    this.spellBtnBg = this.add.rectangle(1049, top + 189, 390, 46, 0x995e14, 1)
+    this.spellBtnBg = this.add.rectangle(1068, top + 89, 372, 32, 0x995e14, 1)
       .setStrokeStyle(2, 0xffe07d, 1).setDepth(1503)
       .setInteractive({ useHandCursor: true });
-    this.spellBtnText = this.add.text(1049, top + 189, '⚡  РАЗРЯД  ·  50 МАНЫ', {
-      fontSize: '16px', fontFamily: 'Arial', fontStyle: 'bold',
+    this.spellBtnText = this.add.text(1068, top + 89, '⚡  РАЗРЯД  ·  50 МАНЫ', {
+      fontSize: '14px', fontFamily: 'Arial', fontStyle: 'bold',
       color: '#fff6d8', stroke: '#3a2208', strokeThickness: 2, letterSpacing: 1
     }).setOrigin(0.5).setDepth(1504);
     this.uiLayer.add([this.spellBtnGlow, this.spellBtnBg, this.spellBtnText]);
@@ -962,7 +948,7 @@ export default class GameScene extends Phaser.Scene {
     if (canCast) {
       const top = MAP_TOP + MAP_HEIGHT;
       this.spellBtnGlow.lineStyle(4, 0xffd24d, 0.25);
-      this.spellBtnGlow.strokeRoundedRect(852, top + 164, 394, 50, 8);
+      this.spellBtnGlow.strokeRoundedRect(880, top + 71, 376, 36, 8);
     }
   }
 
@@ -986,7 +972,7 @@ export default class GameScene extends Phaser.Scene {
     this.cameras.main.shake(140, 0.006);
     this.tweens.add({ targets: effect, scaleX: 0.95, scaleY: 0.95, alpha: 0,
       duration: 420, ease: 'Quad.easeOut', onComplete: () => effect.destroy() });
-    const spellCfg = { damage: 120, slowFactor: 1, slowDuration: 0 };
+    const spellCfg = { damage: 95, slowFactor: 1, slowDuration: 0 };
     [...this.enemies].forEach((enemy) => {
       if (enemy.active && !enemy.isDead && !enemy.isInvisible &&
         Phaser.Math.Distance.Between(strikeX, strikeY, enemy.x, enemy.y - 15) <= 95) {
@@ -1017,8 +1003,8 @@ export default class GameScene extends Phaser.Scene {
       item.priceText.setColor(canAfford ? '#ffd859' : '#ff6666');
       item.selectOutline.setVisible(selected);
       this.tweens.killTweensOf(item.container);
-      this.tweens.add({ targets: item.container, y: selected ? item.baseY - 7 : item.baseY,
-        scaleX: selected ? 1.05 : 1, scaleY: selected ? 1.05 : 1,
+      this.tweens.add({ targets: item.container, y: selected ? item.baseY - 5 : item.baseY,
+        scaleX: selected ? 1.04 : 1, scaleY: selected ? 1.04 : 1,
         duration: 120, ease: 'Quad.easeOut' });
     });
     const showActivePads = Boolean(this.selectedTowerKey);
@@ -1228,21 +1214,26 @@ export default class GameScene extends Phaser.Scene {
         ? 'Первая цель · ближе к выходу'
         : 'Последняя цель · дальше от выхода'
     );
-    const costs = [0, 100, 180];
     if (tower.level >= 3) {
       upgradeButton.setText('МАКСИМАЛЬНЫЙ УРОВЕНЬ')
         .setAlpha(0.55).disableInteractive();
     } else {
-      const cost = costs[tower.level];
+      const cost = this.getUpgradeCost(tower);
       upgradeButton.setText(`УЛУЧШИТЬ · ${cost} ЗОЛОТА`)
         .setAlpha(this.gold >= cost ? 1 : 0.5).setInteractive({ useHandCursor: true });
     }
   }
 
+  getUpgradeCost(tower) {
+    const baseCost = tower?.baseCfg?.cost ?? 100;
+    const multiplier = tower.level === 1 ? 0.9 : 1.55;
+    const minCost = tower.level === 1 ? 90 : 160;
+    return Math.max(minCost, Math.round((baseCost * multiplier) / 5) * 5);
+  }
+
   upgradeTower(tower) {
     if (this.isPaused || this.isGameOver || !tower || tower !== this.selectedTower || tower.isCatKamikaze || tower.hasDetonated || tower.consumed || tower.level >= 3) return;
-    const costs = [0, 100, 180];
-    const cost = costs[tower.level];
+    const cost = this.getUpgradeCost(tower);
     if (this.gold < cost) {
       this.cameras.main.shake(90, 0.002);
       return;
@@ -1985,8 +1976,8 @@ export default class GameScene extends Phaser.Scene {
 
     if (enemy.type === 'rat_tank' && !enemy.isArmored && enemy.armorCooldown <= 0) {
       enemy.isArmored = true;
-      enemy.armorTimer = 3000;
-      enemy.armorCooldown = 13000;
+      enemy.armorTimer = 3500;
+      enemy.armorCooldown = 11000;
       enemy.armorAura?.setVisible(true);
       const armorFlash = this.add.circle(enemy.x, enemy.y - 20, 24, 0xffd45c, 0.2)
         .setStrokeStyle(3, 0xffe69a, 0.95)
@@ -2002,7 +1993,7 @@ export default class GameScene extends Phaser.Scene {
       });
     }
 
-    const damageMultiplier = enemy.isArmored ? 0.55 : 1;
+    const damageMultiplier = enemy.isArmored ? 0.45 : 1;
     enemy.hp -= cfg.damage * damageMultiplier;
     if (enemy.animated && enemy.hp > 0 && !enemy.hurtAnimPlaying && (enemy.sleepTimer || 0) <= 0) {
       const prefix = enemy.animationPrefix || 'rat_chief';
@@ -2074,6 +2065,7 @@ export default class GameScene extends Phaser.Scene {
     this.isPaused = false;
     this.time.timeScale = 1;
     this.tweens.resumeAll();
+    this.input.enabled = true;
     this.closeTowerSettings();
     this.waveManager?.destroy();
     this.waveManager = null;
@@ -2085,42 +2077,106 @@ export default class GameScene extends Phaser.Scene {
     });
     this.refreshSpellButton();
 
-    const overlay = this.add.rectangle(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT, 0x080b12, 0.86)
+    this.endScreenMeta = { titleText, titleColor, titleStroke, message };
+    this.renderEndScreen();
+  }
+
+  renderEndScreen() {
+    if (!this.endScreenMeta) return;
+    this.endScreenUi?.destroy(true);
+    const { titleText, titleColor, titleStroke, message } = this.endScreenMeta;
+    const vw = this.scale.width;
+    const vh = this.scale.height;
+    const ui = this.add.container(0, 0).setDepth(5000);
+    this.endScreenUi = ui;
+
+    // Full-screen scrim that blocks clicks to gameplay beneath it
+    const scrim = this.add.rectangle(0, 0, vw, vh, 0x050912, 0.82)
       .setOrigin(0)
-      .setDepth(3000)
       .setInteractive();
-    const title = this.add.text(DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 - 74, titleText, {
+    const cardW = Math.min(620, vw - 40);
+    const cardH = Math.min(340, vh - 40);
+    const cx = Math.round(vw / 2);
+    const cy = Math.round(vh / 2);
+    const panel = this.drawOrnamentPanel(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 16, 5001);
+
+    const title = this.add.text(cx, cy - 92, titleText, {
       fontFamily: 'Arial',
-      fontSize: '58px',
+      fontSize: `${Math.round(Math.min(54, cardW * 0.095))}px`,
       fontStyle: 'bold',
       color: titleColor,
       stroke: titleStroke,
-      strokeThickness: 8,
+      strokeThickness: 6,
       align: 'center'
-    }).setOrigin(0.5).setDepth(3001);
-    const subtitle = this.add.text(DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 + 4, message, {
+    }).setOrigin(0.5);
+
+    const subtitle = this.add.text(cx, cy - 22, message, {
       fontFamily: 'Arial',
-      fontSize: '25px',
+      fontSize: `${Math.round(Math.min(20, cardW * 0.036))}px`,
       fontStyle: 'bold',
-      color: '#ffffff',
+      color: '#f5f0e2',
       stroke: '#000000',
-      strokeThickness: 5,
+      strokeThickness: 3,
       align: 'center',
-      wordWrap: { width: 900 }
-    }).setOrigin(0.5).setDepth(3001);
-    const restartBtn = this.add.text(DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2 + 96, 'НАЧАТЬ ЗАНОВО', {
+      wordWrap: { width: cardW - 60 }
+    }).setOrigin(0.5);
+
+    const statsLine = this.add.text(
+      cx,
+      cy + 30,
+      `Волна: ${this.waveNumber}/${this.maxWaves}   ·   Повержено: ${this.kills}   ·   Золото: ${this.gold}`,
+      {
+        fontFamily: 'Arial',
+        fontSize: `${Math.round(Math.min(16, cardW * 0.03))}px`,
+        fontStyle: 'bold',
+        color: '#ffdf85',
+        stroke: '#08101c',
+        strokeThickness: 2,
+        align: 'center'
+      }
+    ).setOrigin(0.5);
+
+    const btnW = Math.min(290, cardW - 80);
+    const btnH = 56;
+    const btnY = cy + 96;
+    const btnBg = this.add.graphics();
+    const drawBtn = (pressed = false) => {
+      btnBg.clear();
+      btnBg.fillStyle(pressed ? 0x1f6e49 : 0x2b8759, 1);
+      btnBg.fillRoundedRect(cx - btnW / 2, btnY - btnH / 2, btnW, btnH, 12);
+      btnBg.lineStyle(2.5, 0xffe07d, 1);
+      btnBg.strokeRoundedRect(cx - btnW / 2, btnY - btnH / 2, btnW, btnH, 12);
+    };
+    drawBtn(false);
+
+    const btnLabel = this.add.text(cx, btnY, 'НАЧАТЬ ЗАНОВО', {
       fontFamily: 'Arial',
-      fontSize: '22px',
+      fontSize: '21px',
       fontStyle: 'bold',
-      color: '#fff4d0',
-      backgroundColor: '#285c42',
-      padding: { x: 26, y: 12 },
+      color: '#fff8de',
       stroke: '#0f2419',
-      strokeThickness: 3
-    }).setOrigin(0.5).setDepth(3002).setInteractive({ useHandCursor: true });
-    restartBtn.on('pointerdown', () => this.scene.restart());
-    this.sharpenTexts([title, subtitle, restartBtn]);
-    this.uiLayer.add([overlay, title, subtitle, restartBtn]);
+      strokeThickness: 2
+    }).setOrigin(0.5);
+
+    // Put explicit Zone hit area LAST in screen-space container so nothing can swallow taps
+    const btnZone = this.add.zone(cx, btnY, btnW + 16, btnH + 16)
+      .setInteractive({ useHandCursor: true });
+    let restarting = false;
+    const triggerRestart = () => {
+      if (restarting) return;
+      restarting = true;
+      drawBtn(true);
+      this.endScreenMeta = null;
+      this.time.delayedCall(25, () => {
+        this.scene.restart();
+      });
+    };
+    btnZone.on('pointerdown', () => drawBtn(true));
+    btnZone.on('pointerout', () => { if (!restarting) drawBtn(false); });
+    btnZone.on('pointerup', triggerRestart);
+
+    this.sharpenTexts([title, subtitle, statsLine, btnLabel]);
+    ui.add([scrim, panel, title, subtitle, statsLine, btnBg, btnLabel, btnZone]);
   }
 
   createKamikazeExplosion(enemy) {
@@ -2195,10 +2251,12 @@ export default class GameScene extends Phaser.Scene {
     container.add([shadow, ...(armorAura ? [armorAura] : []), sprite, hpBg, hpFill]);
     this.gameLayer.add(container);
     container.setDepth(start.y);
+    const waveHpScale = 1 + Math.max(0, (this.waveNumber || 1) - 1) * 0.08;
+    const scaledHp = Math.round(cfg.hp * waveHpScale);
     Object.assign(container, {
       type,
-      hp: cfg.hp,
-      maxHp: cfg.hp,
+      hp: scaledHp,
+      maxHp: scaledHp,
       reward: cfg.reward,
       manaReward: cfg.manaReward ?? 3,
       isDead: false,
@@ -2566,11 +2624,20 @@ export default class GameScene extends Phaser.Scene {
         g.fillStyle(0xffe6a6, 0.25);
         g.fillRect(0, topEndY - borderW - highlightW, width, highlightW);
       }
-      // Subtle forest-slate flank backdrop beside the map
+      // Soft forest-slate gradient flanks blending into the map edges
       const midH = Math.max(0, bottomStartY - topEndY);
       if (midH > 0) {
+        const mapRightX = Math.round(offsetX + DESIGN_WIDTH * scale);
+        if (offsetX > 0) {
+          g.fillGradientStyle(0x060b14, 0x102119, 0x060b14, 0x102119, 1);
+          g.fillRect(0, topEndY, offsetX, midH);
+        }
         g.fillStyle(0x0b1613, 1);
-        g.fillRect(0, topEndY, width, midH);
+        g.fillRect(offsetX, topEndY, Math.max(0, mapRightX - offsetX), midH);
+        if (mapRightX < width) {
+          g.fillGradientStyle(0x102119, 0x060b14, 0x102119, 0x060b14, 1);
+          g.fillRect(mapRightX, topEndY, width - mapRightX, midH);
+        }
       }
       // Full-bleed bottom dock band + gold top edge
       if (bottomStartY < height) {
@@ -2581,6 +2648,10 @@ export default class GameScene extends Phaser.Scene {
         g.fillStyle(0xffe6a6, 0.24);
         g.fillRect(0, bottomStartY + borderW, width, highlightW);
       }
+    }
+
+    if (this.endScreenMeta) {
+      this.renderEndScreen();
     }
   }
 
