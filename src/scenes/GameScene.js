@@ -110,6 +110,8 @@ export default class GameScene extends Phaser.Scene {
     this.sleepMageAvailable = false;
     this.kamikazeAvailable = false;
     this.worldRoot = null;
+    this.mapFlankLeft = null;
+    this.mapFlankRight = null;
     this.roadPath = null;
     this.mapEditor = null;
     this.mapConfig = { roadPoints: [], riverSegments: [], riverPoints: [], towerPads: [] };
@@ -124,7 +126,7 @@ export default class GameScene extends Phaser.Scene {
     this.cameras.main.setRoundPixels(true);
     const { width, height } = this.scale;
     this.background = this.add.rectangle(0, 0, width, height, 0x08101c).setOrigin(0).setDepth(-10);
-    this.backdropGraphics = this.add.graphics().setDepth(-5);
+    this.backdropGraphics = this.add.graphics().setDepth(-4);
     const params = new URLSearchParams(window.location.search);
     this.assetGalleryMode = params.get('assets') === '1';
     this.mapEditorMode = params.get('editor') === '1';
@@ -207,6 +209,20 @@ export default class GameScene extends Phaser.Scene {
     if (this.mapEditorMode) {
       this.mapEditor = new MapEditor(this, this.mapConfig, (config) => { this.mapConfig = config; });
       return;
+    }
+
+    // Mirrored forest extensions filling widescreen side space seamlessly.
+    if (this.textures.exists('world-map')) {
+      this.mapFlankLeft = this.add.image(0, 0, 'world-map')
+        .setOrigin(1, 0)
+        .setFlipX(true)
+        .setTint(0x7d9284)
+        .setDepth(-6);
+      this.mapFlankRight = this.add.image(0, 0, 'world-map')
+        .setOrigin(0, 0)
+        .setFlipX(true)
+        .setTint(0x7d9284)
+        .setDepth(-6);
     }
 
     const configuredRiver = Array.isArray(this.mapConfig.riverSegments)
@@ -2608,10 +2624,24 @@ export default class GameScene extends Phaser.Scene {
     this.worldRoot.setScale(scale);
     this.worldRoot.setPosition(offsetX, offsetY);
 
+    const topEndY = Math.round(offsetY + MAP_TOP * scale);
+    const bottomStartY = Math.round(offsetY + (MAP_TOP + MAP_HEIGHT) * scale);
+    const midH = Math.max(0, bottomStartY - topEndY);
+    const mapW = Math.round(DESIGN_WIDTH * scale);
+    const mapRightX = offsetX + mapW;
+
+    if (this.mapFlankLeft && this.mapFlankRight) {
+      const showFlanks = midH > 0 && (offsetX > 0 || mapRightX < width);
+      this.mapFlankLeft.setVisible(showFlanks && offsetX > 0);
+      this.mapFlankRight.setVisible(showFlanks && mapRightX < width);
+      if (showFlanks) {
+        this.mapFlankLeft.setDisplaySize(Math.max(mapW, offsetX), midH).setPosition(offsetX, topEndY);
+        this.mapFlankRight.setDisplaySize(Math.max(mapW, width - mapRightX), midH).setPosition(mapRightX, topEndY);
+      }
+    }
+
     if (this.backdropGraphics) {
       const g = this.backdropGraphics;
-      const topEndY = Math.round(offsetY + MAP_TOP * scale);
-      const bottomStartY = Math.round(offsetY + (MAP_TOP + MAP_HEIGHT) * scale);
       const borderW = Math.max(1, Math.round(2 * scale));
       const highlightW = Math.max(1, Math.round(scale));
       g.clear();
@@ -2624,19 +2654,19 @@ export default class GameScene extends Phaser.Scene {
         g.fillStyle(0xffe6a6, 0.25);
         g.fillRect(0, topEndY - borderW - highlightW, width, highlightW);
       }
-      // Soft forest-slate gradient flanks blending into the map edges
-      const midH = Math.max(0, bottomStartY - topEndY);
+      // Soft translucent vignette over the mirrored forest flanks so playable map pops
       if (midH > 0) {
-        const mapRightX = Math.round(offsetX + DESIGN_WIDTH * scale);
         if (offsetX > 0) {
-          g.fillGradientStyle(0x060b14, 0x102119, 0x060b14, 0x102119, 1);
+          g.fillGradientStyle(0x060d0f, 0x060d0f, 0x060d0f, 0x060d0f, 0.62, 0.10, 0.62, 0.10);
           g.fillRect(0, topEndY, offsetX, midH);
+          g.fillStyle(0x04090b, 0.35);
+          g.fillRect(offsetX - 2, topEndY, 2, midH);
         }
-        g.fillStyle(0x0b1613, 1);
-        g.fillRect(offsetX, topEndY, Math.max(0, mapRightX - offsetX), midH);
         if (mapRightX < width) {
-          g.fillGradientStyle(0x102119, 0x060b14, 0x102119, 0x060b14, 1);
+          g.fillGradientStyle(0x060d0f, 0x060d0f, 0x060d0f, 0x060d0f, 0.10, 0.62, 0.10, 0.62);
           g.fillRect(mapRightX, topEndY, width - mapRightX, midH);
+          g.fillStyle(0x04090b, 0.35);
+          g.fillRect(mapRightX, topEndY, 2, midH);
         }
       }
       // Full-bleed bottom dock band + gold top edge
