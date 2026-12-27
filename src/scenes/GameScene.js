@@ -110,6 +110,10 @@ export default class GameScene extends Phaser.Scene {
     this.sleepMageAvailable = false;
     this.kamikazeAvailable = false;
     this.worldRoot = null;
+    this.sideReliefLeft = null;
+    this.sideReliefRight = null;
+    this.topHudBgImg = null;
+    this.bottomDockBgImg = null;
     this.roadPath = null;
     this.mapEditor = null;
     this.mapConfig = { roadPoints: [], riverSegments: [], riverPoints: [], towerPads: [] };
@@ -201,12 +205,30 @@ export default class GameScene extends Phaser.Scene {
       this.add.image(DESIGN_WIDTH / 2, MAP_TOP + MAP_HEIGHT / 2, 'world-map').setDisplaySize(DESIGN_WIDTH, MAP_HEIGHT)
     );
     this.gameLayer.setPosition(0, MAP_TOP);
-    this.uiLayer.add(this.add.rectangle(0, MAP_TOP + MAP_HEIGHT, DESIGN_WIDTH, DESIGN_HEIGHT - MAP_TOP - MAP_HEIGHT, 0x101a2d)
-      .setOrigin(0).setDepth(0));
+    if (!this.textures.exists('ui-hud-dock-bg')) {
+      this.uiLayer.add(this.add.rectangle(0, MAP_TOP + MAP_HEIGHT, DESIGN_WIDTH, DESIGN_HEIGHT - MAP_TOP - MAP_HEIGHT, 0x101a2d)
+        .setOrigin(0).setDepth(0));
+    }
 
     if (this.mapEditorMode) {
       this.mapEditor = new MapEditor(this, this.mapConfig, (config) => { this.mapConfig = config; });
       return;
+    }
+
+    if (this.textures.exists('ui-side-bas-relief')) {
+      this.sideReliefLeft = this.add.image(0, 0, 'ui-side-bas-relief')
+        .setOrigin(1, 0)
+        .setDepth(-6);
+      this.sideReliefRight = this.add.image(0, 0, 'ui-side-bas-relief')
+        .setOrigin(0, 0)
+        .setFlipX(true)
+        .setDepth(-6);
+    }
+    if (this.textures.exists('ui-hud-top-bg')) {
+      this.topHudBgImg = this.add.image(0, 0, 'ui-hud-top-bg').setOrigin(0, 0).setDepth(-3);
+    }
+    if (this.textures.exists('ui-hud-dock-bg')) {
+      this.bottomDockBgImg = this.add.image(0, 0, 'ui-hud-dock-bg').setOrigin(0, 0).setDepth(-3);
     }
 
     const configuredRiver = Array.isArray(this.mapConfig.riverSegments)
@@ -568,14 +590,16 @@ export default class GameScene extends Phaser.Scene {
   }
 
   createTopHud() {
-    const barBg = this.add.graphics().setDepth(1800);
-    barBg.fillGradientStyle(0x132038, 0x132038, 0x09101f, 0x09101f, 0.98);
-    barBg.fillRect(0, 0, DESIGN_WIDTH, MAP_TOP);
-    barBg.lineStyle(2, 0xc89d42, 0.95);
-    barBg.lineBetween(0, MAP_TOP - 1, DESIGN_WIDTH, MAP_TOP - 1);
-    barBg.lineStyle(1, 0xffe6a6, 0.3);
-    barBg.lineBetween(0, MAP_TOP - 3, DESIGN_WIDTH, MAP_TOP - 3);
-    this.uiLayer.add(barBg);
+    if (!this.topHudBgImg) {
+      const barBg = this.add.graphics().setDepth(1800);
+      barBg.fillGradientStyle(0x132038, 0x132038, 0x09101f, 0x09101f, 0.98);
+      barBg.fillRect(0, 0, DESIGN_WIDTH, MAP_TOP);
+      barBg.lineStyle(2, 0xc89d42, 0.95);
+      barBg.lineBetween(0, MAP_TOP - 1, DESIGN_WIDTH, MAP_TOP - 1);
+      barBg.lineStyle(1, 0xffe6a6, 0.3);
+      barBg.lineBetween(0, MAP_TOP - 3, DESIGN_WIDTH, MAP_TOP - 3);
+      this.uiLayer.add(barBg);
+    }
 
     const drawPill = (x, y, w, h, stroke = 0x526d94, fill = 0x0d1728) => {
       const pill = this.add.graphics().setDepth(1801);
@@ -798,14 +822,16 @@ export default class GameScene extends Phaser.Scene {
   createBottomUi() {
     const top = MAP_TOP + MAP_HEIGHT;
     const dockH = DESIGN_HEIGHT - top;
-    const dock = this.add.graphics().setDepth(1490);
-    dock.fillGradientStyle(0x101c30, 0x101c30, 0x060b16, 0x060b16, 1);
-    dock.fillRect(0, top, DESIGN_WIDTH, dockH);
-    dock.lineStyle(2, 0xc89d42, 0.95);
-    dock.lineBetween(0, top, DESIGN_WIDTH, top);
-    dock.lineStyle(1, 0xffe6a6, 0.28);
-    dock.lineBetween(0, top + 2, DESIGN_WIDTH, top + 2);
-    this.uiLayer.add(dock);
+    if (!this.bottomDockBgImg) {
+      const dock = this.add.graphics().setDepth(1490);
+      dock.fillGradientStyle(0x101c30, 0x101c30, 0x060b16, 0x060b16, 1);
+      dock.fillRect(0, top, DESIGN_WIDTH, dockH);
+      dock.lineStyle(2, 0xc89d42, 0.95);
+      dock.lineBetween(0, top, DESIGN_WIDTH, top);
+      dock.lineStyle(1, 0xffe6a6, 0.28);
+      dock.lineBetween(0, top + 2, DESIGN_WIDTH, top + 2);
+      this.uiLayer.add(dock);
+    }
 
     // Left panel: sleek single-row 6-card tower dock
     this.uiLayer.add(this.drawOrnamentPanel(14, top + 8, 844, 106, 12, 1498));
@@ -2711,13 +2737,35 @@ export default class GameScene extends Phaser.Scene {
     const mapW = Math.round(DESIGN_WIDTH * scale);
     const mapRightX = offsetX + mapW;
 
+    if (this.sideReliefLeft && this.sideReliefRight) {
+      const showRelief = midH > 0;
+      const reliefW = Math.max(offsetX, width - mapRightX, Math.round(midH * (432 / 768)));
+      this.sideReliefLeft.setVisible(showRelief && offsetX > 0)
+        .setPosition(offsetX, topEndY)
+        .setDisplaySize(reliefW, Math.max(1, midH));
+      this.sideReliefRight.setVisible(showRelief && mapRightX < width)
+        .setPosition(mapRightX, topEndY)
+        .setDisplaySize(reliefW, Math.max(1, midH));
+    }
+
+    if (this.topHudBgImg) {
+      this.topHudBgImg.setVisible(topEndY > 0)
+        .setPosition(0, 0)
+        .setDisplaySize(width, Math.max(1, topEndY));
+    }
+    if (this.bottomDockBgImg) {
+      this.bottomDockBgImg.setVisible(bottomStartY < height)
+        .setPosition(0, bottomStartY)
+        .setDisplaySize(width, Math.max(1, height - bottomStartY));
+    }
+
     if (this.backdropGraphics) {
       const g = this.backdropGraphics;
       const borderW = Math.max(1, Math.round(2 * scale));
       const highlightW = Math.max(1, Math.round(scale));
       g.clear();
-      // Full-bleed top HUD band + gold bottom edge
-      if (topEndY > 0) {
+      // Fallback gradient top HUD band when texture is absent
+      if (topEndY > 0 && !this.topHudBgImg) {
         g.fillGradientStyle(0x132038, 0x132038, 0x09101f, 0x09101f, 1);
         g.fillRect(0, 0, width, topEndY);
         g.fillStyle(0xc89d42, 0.92);
@@ -2725,8 +2773,8 @@ export default class GameScene extends Phaser.Scene {
         g.fillStyle(0xffe6a6, 0.25);
         g.fillRect(0, topEndY - borderW - highlightW, width, highlightW);
       }
-      // Carved stone-and-gold bas-relief flanks on wide screens
-      if (midH > 0) {
+      // Fallback carved stone-and-gold bas-relief flanks when texture is absent
+      if (midH > 0 && !this.sideReliefLeft) {
         if (offsetX > 0) {
           this.drawSideBasRelief(g, 0, topEndY, offsetX, midH, true, scale);
         }
@@ -2734,8 +2782,8 @@ export default class GameScene extends Phaser.Scene {
           this.drawSideBasRelief(g, mapRightX, topEndY, width - mapRightX, midH, false, scale);
         }
       }
-      // Full-bleed bottom dock band + gold top edge
-      if (bottomStartY < height) {
+      // Fallback gradient bottom dock band when texture is absent
+      if (bottomStartY < height && !this.bottomDockBgImg) {
         g.fillGradientStyle(0x101c30, 0x101c30, 0x060b16, 0x060b16, 1);
         g.fillRect(0, bottomStartY, width, height - bottomStartY);
         g.fillStyle(0xc89d42, 0.92);
