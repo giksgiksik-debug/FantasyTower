@@ -44,6 +44,9 @@ export default class BootScene extends Phaser.Scene {
     this.load.audio('cat_archer_shot', './assets/audio/cat_archer_shot.mp3');
     this.load.image('world-map', './assets/maps/world-map-new.webp');
     this.load.image('ui-side-bas-relief', './assets/ui/side_bas_relief.webp');
+    this.load.image('ui-frame-corner-tl', './assets/ui/frame_corner_tl.webp');
+    this.load.image('ui-frame-corner-bl', './assets/ui/frame_corner_bl.webp');
+    this.load.image('ui-frame-gold-bar', './assets/ui/frame_gold_bar.webp');
     this.load.image('ui-hud-top-bg', './assets/ui/hud_top_bg.webp');
     this.load.image('ui-hud-dock-bg', './assets/ui/hud_dock_bg.webp');
     this.load.image('tower-pad-inactive', './assets/tower-pads/tower_pad_inactive.webp');

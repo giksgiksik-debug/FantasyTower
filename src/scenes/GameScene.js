@@ -114,6 +114,12 @@ export default class GameScene extends Phaser.Scene {
     this.sideReliefRight = null;
     this.topHudBgImg = null;
     this.bottomDockBgImg = null;
+    this.topGoldBar = null;
+    this.bottomGoldBar = null;
+    this.cornerTL = null;
+    this.cornerTR = null;
+    this.cornerBL = null;
+    this.cornerBR = null;
     this.roadPath = null;
     this.mapEditor = null;
     this.mapConfig = { roadPoints: [], riverSegments: [], riverPoints: [], towerPads: [] };
@@ -229,6 +235,18 @@ export default class GameScene extends Phaser.Scene {
     }
     if (this.textures.exists('ui-hud-dock-bg')) {
       this.bottomDockBgImg = this.add.image(0, 0, 'ui-hud-dock-bg').setOrigin(0, 0).setDepth(-3);
+    }
+    if (this.textures.exists('ui-frame-gold-bar')) {
+      this.topGoldBar = this.add.image(0, 0, 'ui-frame-gold-bar').setOrigin(0, 0).setDepth(10);
+      this.bottomGoldBar = this.add.image(0, 0, 'ui-frame-gold-bar').setOrigin(0, 0).setDepth(10);
+    }
+    if (this.textures.exists('ui-frame-corner-tl')) {
+      this.cornerTL = this.add.image(0, 0, 'ui-frame-corner-tl').setOrigin(0, 0).setDepth(11);
+      this.cornerTR = this.add.image(0, 0, 'ui-frame-corner-tl').setOrigin(1, 0).setFlipX(true).setDepth(11);
+    }
+    if (this.textures.exists('ui-frame-corner-bl')) {
+      this.cornerBL = this.add.image(0, 0, 'ui-frame-corner-bl').setOrigin(0, 1).setDepth(11);
+      this.cornerBR = this.add.image(0, 0, 'ui-frame-corner-bl').setOrigin(1, 1).setFlipX(true).setDepth(11);
     }
 
     const configuredRiver = Array.isArray(this.mapConfig.riverSegments)
@@ -2739,13 +2757,37 @@ export default class GameScene extends Phaser.Scene {
 
     if (this.sideReliefLeft && this.sideReliefRight) {
       const showRelief = midH > 0;
-      const reliefW = Math.max(offsetX, width - mapRightX, Math.round(midH * (432 / 768)));
+      const reliefW = Math.max(offsetX, width - mapRightX, Math.round(midH * (194 / 436)));
       this.sideReliefLeft.setVisible(showRelief && offsetX > 0)
         .setPosition(offsetX, topEndY)
         .setDisplaySize(reliefW, Math.max(1, midH));
       this.sideReliefRight.setVisible(showRelief && mapRightX < width)
         .setPosition(mapRightX, topEndY)
         .setDisplaySize(reliefW, Math.max(1, midH));
+    }
+
+    const goldH = Math.max(8, Math.round(11 * scale));
+    const cScale = goldH / 26;
+    if (this.topGoldBar && this.bottomGoldBar) {
+      const barLeft = Math.max(0, offsetX - goldH);
+      const barRight = Math.min(width, mapRightX + goldH);
+      const barW = Math.max(1, barRight - barLeft);
+      this.topGoldBar.setVisible(topEndY > 0 && midH > 0)
+        .setPosition(barLeft, topEndY - goldH)
+        .setDisplaySize(barW, goldH);
+      this.bottomGoldBar.setVisible(bottomStartY < height && midH > 0)
+        .setPosition(barLeft, bottomStartY)
+        .setDisplaySize(barW, goldH);
+    }
+    if (this.cornerTL && this.cornerTR) {
+      const showTopCorners = midH > 0 && topEndY > 0;
+      this.cornerTL.setVisible(showTopCorners).setScale(cScale).setPosition(offsetX - goldH, topEndY - goldH);
+      this.cornerTR.setVisible(showTopCorners).setScale(cScale).setPosition(mapRightX + goldH, topEndY - goldH);
+    }
+    if (this.cornerBL && this.cornerBR) {
+      const showBotCorners = midH > 0 && bottomStartY < height;
+      this.cornerBL.setVisible(showBotCorners).setScale(cScale).setPosition(offsetX - goldH, bottomStartY + goldH);
+      this.cornerBR.setVisible(showBotCorners).setScale(cScale).setPosition(mapRightX + goldH, bottomStartY + goldH);
     }
 
     if (this.topHudBgImg) {
