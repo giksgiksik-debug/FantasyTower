@@ -110,8 +110,6 @@ export default class GameScene extends Phaser.Scene {
     this.sleepMageAvailable = false;
     this.kamikazeAvailable = false;
     this.worldRoot = null;
-    this.mapFlankLeft = null;
-    this.mapFlankRight = null;
     this.roadPath = null;
     this.mapEditor = null;
     this.mapConfig = { roadPoints: [], riverSegments: [], riverPoints: [], towerPads: [] };
@@ -209,20 +207,6 @@ export default class GameScene extends Phaser.Scene {
     if (this.mapEditorMode) {
       this.mapEditor = new MapEditor(this, this.mapConfig, (config) => { this.mapConfig = config; });
       return;
-    }
-
-    // Mirrored forest extensions filling widescreen side space seamlessly.
-    if (this.textures.exists('world-map')) {
-      this.mapFlankLeft = this.add.image(0, 0, 'world-map')
-        .setOrigin(1, 0)
-        .setFlipX(true)
-        .setTint(0x7d9284)
-        .setDepth(-6);
-      this.mapFlankRight = this.add.image(0, 0, 'world-map')
-        .setOrigin(0, 0)
-        .setFlipX(true)
-        .setTint(0x7d9284)
-        .setDepth(-6);
     }
 
     const configuredRiver = Array.isArray(this.mapConfig.riverSegments)
@@ -2616,6 +2600,103 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
+  drawSideBasRelief(g, x, y, w, h, isLeft, scale) {
+    if (w <= 0 || h <= 0) return;
+    // 1. Carved dark slate-stone masonry base
+    if (isLeft) {
+      g.fillGradientStyle(0x0b121f, 0x17263d, 0x09101b, 0x121e31, 1);
+    } else {
+      g.fillGradientStyle(0x17263d, 0x0b121f, 0x121e31, 0x09101b, 1);
+    }
+    g.fillRect(x, y, w, h);
+
+    // Subtle stone block joints
+    const rowH = Math.max(24, Math.round(44 * scale));
+    g.lineStyle(1, 0x050912, 0.55);
+    for (let sy = y + rowH; sy < y + h; sy += rowH) {
+      g.lineBetween(x, sy, x + w, sy);
+    }
+    g.lineStyle(1, 0x2c4263, 0.25);
+    for (let sy = y + rowH + 1; sy < y + h; sy += rowH) {
+      g.lineBetween(x, sy, x + w, sy);
+    }
+
+    // 2. Gold frame & shadow bevel along the map seam
+    const seamW = Math.max(2, Math.round(2.5 * scale));
+    const seamX = isLeft ? x + w - seamW : x;
+    g.fillStyle(0xc89d42, 0.95);
+    g.fillRect(seamX, y, seamW, h);
+    const bevelX = isLeft ? seamX - Math.max(2, Math.round(3 * scale)) : seamX + seamW;
+    g.fillStyle(0x04070e, 0.65);
+    g.fillRect(bevelX, y, Math.max(2, Math.round(3 * scale)), h);
+
+    if (w < 24) return;
+
+    // 3. Recessed carved bas-relief niche
+    const padX = Math.max(5, Math.round(Math.min(12 * scale, w * 0.16)));
+    const padY = Math.max(8, Math.round(14 * scale));
+    const nx = x + (isLeft ? padX : padX + seamW);
+    const nw = w - padX * 2 - seamW;
+    const ny = y + padY;
+    const nh = h - padY * 2;
+    if (nw < 12 || nh < 40) return;
+
+    const r = Math.min(10, Math.round(nw * 0.22));
+    g.fillStyle(0x09101d, 0.88);
+    g.fillRoundedRect(nx, ny, nw, nh, r);
+    g.lineStyle(1.5, 0xa88240, 0.85);
+    g.strokeRoundedRect(nx, ny, nw, nh, r);
+    g.lineStyle(1, 0x3b5375, 0.45);
+    if (nw > 18 && nh > 18) {
+      g.strokeRoundedRect(nx + 4, ny + 4, nw - 8, nh - 8, Math.max(3, r - 3));
+    }
+
+    // Corner rivets
+    const cx = nx + nw / 2;
+    const inset = Math.min(8, Math.round(nw * 0.2));
+    g.fillStyle(0xf0c96d, 0.88);
+    g.fillCircle(nx + inset, ny + inset, 2);
+    g.fillCircle(nx + nw - inset, ny + inset, 2);
+    g.fillCircle(nx + inset, ny + nh - inset, 2);
+    g.fillCircle(nx + nw - inset, ny + nh - inset, 2);
+
+    // 4. Central vertical gold filigree spine + repeating carved diamonds
+    const cy = ny + nh / 2;
+    g.lineStyle(1.5, 0xc89d42, 0.45);
+    g.lineBetween(cx, ny + 16, cx, ny + nh - 16);
+
+    const step = Math.max(34, Math.round(46 * scale));
+    const dR = Math.min(nw * 0.24, 11 * scale);
+    const drawDiamond = (px, py, rad, fill, stroke, alpha = 0.85) => {
+      g.fillStyle(fill, alpha);
+      g.beginPath();
+      g.moveTo(px, py - rad);
+      g.lineTo(px + rad * 0.78, py);
+      g.lineTo(px, py + rad);
+      g.lineTo(px - rad * 0.78, py);
+      g.closePath();
+      g.fillPath();
+      g.lineStyle(1.25, stroke, alpha);
+      g.strokePath();
+    };
+
+    for (let dy = step; dy < nh / 2 - dR * 2.2; dy += step) {
+      drawDiamond(cx, cy - dy, dR, 0x1a2c48, 0xd8ad4f, 0.82);
+      drawDiamond(cx, cy + dy, dR, 0x1a2c48, 0xd8ad4f, 0.82);
+    }
+
+    // 5. Central heraldic bas-relief medallion
+    const medR = Math.min(nw * 0.36, 22 * scale);
+    if (medR >= 7) {
+      drawDiamond(cx, cy, medR * 1.25, 0x1c2f4d, 0xf2ca6b, 0.95);
+      g.fillStyle(0x163868, 0.95);
+      g.fillCircle(cx, cy, medR * 0.72);
+      g.lineStyle(1.75, 0xf5d178, 0.95);
+      g.strokeCircle(cx, cy, medR * 0.72);
+      drawDiamond(cx, cy, medR * 0.44, 0xf0c65d, 0xfff0b8, 0.95);
+    }
+  }
+
   fitWorld(width, height) {
     if (!this.worldRoot) return;
     const scale = Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT);
@@ -2629,16 +2710,6 @@ export default class GameScene extends Phaser.Scene {
     const midH = Math.max(0, bottomStartY - topEndY);
     const mapW = Math.round(DESIGN_WIDTH * scale);
     const mapRightX = offsetX + mapW;
-
-    if (this.mapFlankLeft && this.mapFlankRight) {
-      const showFlanks = midH > 0 && (offsetX > 0 || mapRightX < width);
-      this.mapFlankLeft.setVisible(showFlanks && offsetX > 0);
-      this.mapFlankRight.setVisible(showFlanks && mapRightX < width);
-      if (showFlanks) {
-        this.mapFlankLeft.setDisplaySize(Math.max(mapW, offsetX), midH).setPosition(offsetX, topEndY);
-        this.mapFlankRight.setDisplaySize(Math.max(mapW, width - mapRightX), midH).setPosition(mapRightX, topEndY);
-      }
-    }
 
     if (this.backdropGraphics) {
       const g = this.backdropGraphics;
@@ -2654,19 +2725,13 @@ export default class GameScene extends Phaser.Scene {
         g.fillStyle(0xffe6a6, 0.25);
         g.fillRect(0, topEndY - borderW - highlightW, width, highlightW);
       }
-      // Soft translucent vignette over the mirrored forest flanks so playable map pops
+      // Carved stone-and-gold bas-relief flanks on wide screens
       if (midH > 0) {
         if (offsetX > 0) {
-          g.fillGradientStyle(0x060d0f, 0x060d0f, 0x060d0f, 0x060d0f, 0.62, 0.10, 0.62, 0.10);
-          g.fillRect(0, topEndY, offsetX, midH);
-          g.fillStyle(0x04090b, 0.35);
-          g.fillRect(offsetX - 2, topEndY, 2, midH);
+          this.drawSideBasRelief(g, 0, topEndY, offsetX, midH, true, scale);
         }
         if (mapRightX < width) {
-          g.fillGradientStyle(0x060d0f, 0x060d0f, 0x060d0f, 0x060d0f, 0.10, 0.62, 0.10, 0.62);
-          g.fillRect(mapRightX, topEndY, width - mapRightX, midH);
-          g.fillStyle(0x04090b, 0.35);
-          g.fillRect(mapRightX, topEndY, 2, midH);
+          this.drawSideBasRelief(g, mapRightX, topEndY, width - mapRightX, midH, false, scale);
         }
       }
       // Full-bleed bottom dock band + gold top edge
